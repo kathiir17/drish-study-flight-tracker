@@ -28,7 +28,7 @@ def ok(cond, msg):
 
 def new_page(browser, **opts):
     ctx = browser.new_context(**opts)
-    ctx.route("**/db.js", lambda r: r.fulfill(status=200, content_type="text/javascript", body=FAKE_DB))
+    ctx.route("**/db.js*", lambda r: r.fulfill(status=200, content_type="text/javascript", body=FAKE_DB))
     page = ctx.new_page()
     errs = []
     page.on("console", lambda m: m.type == "error" and errs.append(m.text))
@@ -732,6 +732,43 @@ with sync_playwright() as p:
     ac = page.evaluate("document.getElementById('ac').getBoundingClientRect().bottom")
     inp = page.evaluate("document.getElementById('inp-from').getBoundingClientRect().top")
     ok(ac <= inp, "suggestions open above the field")
+    ok(not errs, "no console errors: " + str(errs))
+    ctx.close()
+
+    print("updates")
+    import re as _re, subprocess, pathlib
+    root = pathlib.Path(__file__).resolve().parent.parent
+    html = (root / "index.html").read_text()
+    tags = _re.findall(r'(?:styles\.css|app\.js|db\.js)\?v=([\w.-]+)', html)
+    ok(len(tags) == 3 and len(set(tags)) == 1, f"styles.css, app.js and db.js share one version tag: {tags}")
+    ver = tags[0] if tags else ""
+    try:   # a release must bump the tag: compare with what's live (origin/main)
+        live_html = subprocess.run(["git", "-C", str(root), "show", "origin/main:index.html"], capture_output=True, text=True).stdout
+        live_ver = (_re.findall(r'app\.js\?v=([\w.-]+)', live_html) or [""])[0]
+        changed = subprocess.run(["git", "-C", str(root), "diff", "--quiet", "origin/main", "--", "app.js", "styles.css", "db.js"]).returncode != 0
+        ok(not changed or ver != live_ver, f"app files changed since the live version, so the version tag is bumped (live {live_ver or 'none'}, now {ver})")
+    except Exception as e:
+        print("  (skipped the version-bump check: " + str(e) + ")")
+    ctx, page, errs = new_page(b, viewport={"width": 1440, "height": 900})
+    page.goto(BASE); page.wait_for_timeout(2500)
+    page.click(".tab[data-view=stats]"); page.wait_for_timeout(300)
+    ok(page.inner_text("#app-version") == "version " + ver, "the stats tab shows the version: " + page.inner_text("#app-version"))
+    ok(page.url == BASE, "same version live: no reload")
+    page.click(".tab[data-view=fly]")
+    x, y, _ = city_xy(page, "london"); page.mouse.click(x, y)
+    x, y, _ = city_xy(page, "paris"); page.mouse.click(x, y)
+    fly_click(page); page.wait_for_timeout(500)
+    fid = page.evaluate("flight && flight.id")
+    newer = html.replace("?v=" + ver, "?v=zz-newer")
+    ctx.route("**/?check=*", lambda r: r.fulfill(status=200, content_type="text/html", body=newer))
+    page.evaluate("savesRunning = 1; updateCheckedAt = 0; checkForUpdate()")
+    page.wait_for_timeout(1200)
+    ok(page.url == BASE, "a newer version waits while a landing save is running")
+    page.evaluate("savesRunning = 0"); page.wait_for_timeout(2500)
+    ok(page.url.endswith("?v=zz-newer"), "then reloads onto the new version's address: " + page.url)
+    ok(page.evaluate("flight && flight.id") == fid and not page.evaluate("flight.landed"), "the flight in the air carries on after the reload")
+    page.wait_for_timeout(3000)
+    ok(page.url.endswith("?v=zz-newer"), "a device still stuck on the old copy doesn't reload over and over")
     ok(not errs, "no console errors: " + str(errs))
     ctx.close()
 

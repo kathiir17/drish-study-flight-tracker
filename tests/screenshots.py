@@ -34,7 +34,7 @@ with sync_playwright() as p:
     for name, opts in DEVICES.items():
         if ONLY and name not in ONLY: continue
         ctx = browser.new_context(**opts)
-        ctx.route("**/db.js", lambda r: r.fulfill(status=200, content_type="text/javascript", body=FAKE_DB))
+        ctx.route("**/db.js*", lambda r: r.fulfill(status=200, content_type="text/javascript", body=FAKE_DB))
         page = ctx.new_page()
         errors = []
         page.on("console", lambda m: m.type == "error" and errors.append(m.text))

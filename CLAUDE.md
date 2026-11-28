@@ -7,6 +7,10 @@ The filename must stay `index.html` for Pages to serve it.
 
 ## Workflow
 - No branch. Check locally, then commit and push to main together.
+- Every release bumps the version in index.html: the `?v=` tag on styles.css, app.js and
+  db.js (all three the same, e.g. `2026-11-28b`; tests/behaviour.py fails if app files differ
+  from origin/main but the tag doesn't). Open apps fetch index.html fresh when they come to
+  the front and reload onto a new version (app.js "Updates"); the stats tab shows the version.
 - Local: `python3 -m http.server 8001` → http://localhost:8001 (8000 is used by another
   project). Local runs use the LIVE database.
 - Tests: `tests/` (Playwright + WebKit, fake database; see tests/README.md). Run

@@ -595,6 +595,7 @@ body.replaying .map-hint { visibility: hidden; }
 .stat-tile strong { font: 650 var(--t-lg) var(--font-round); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .stat-tile span { font-size: var(--t-xs); color: var(--ink-3); }
 .stat-sec { margin-top: 20px; }
+.app-version { margin: 18px 0 2px; text-align: center; font-size: var(--t-xs); color: var(--ink-3); opacity: .7; }
 .stat-h { margin: 0 2px 8px; font: 600 var(--t-sm) var(--font-round); color: var(--ink-2); }
 .stat-line { margin: 0 2px 10px; font-size: var(--t-sm); color: var(--ink); }
 .stat-note { margin: 14px 2px 0; font-size: var(--t-xs); color: var(--ink-3); }

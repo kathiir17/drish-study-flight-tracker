@@ -1108,10 +1108,48 @@ function onReturn() {
   checkSize();
   setTimeout(checkSize, 300);   // iOS can settle its sizes a moment after showing the page
   tick();
+  checkForUpdate();
 }
 document.addEventListener('visibilitychange', onReturn);
 window.addEventListener('pageshow', onReturn);
 window.addEventListener('focus', onReturn);
+
+// ── Updates ───────────────────────────────────────────────
+// GitHub Pages lets devices cache files for 10 minutes, and a home-screen app often just
+// resumes the old page rather than reloading. So index.html tags its files ?v=<version>, and
+// whenever the app opens or comes back to the front it fetches index.html fresh (no cache)
+// and reloads if the version there is different. Safe mid-flight: the flight resumes after a
+// reload. A landing save in progress is waited for first.
+// RULE: every release changes the version in index.html (all three ?v= tags; tests check).
+const APP_VERSION = ((document.querySelector('script[src*="app.js"]') || {}).src || '').match(/[?&]v=([\w.-]+)/)?.[1] || '';
+$('app-version').textContent = 'version ' + (APP_VERSION || 'unknown');   // stats tab: which version is this device running?
+let updateCheckedAt = 0;
+function checkForUpdate() {
+  if (!APP_VERSION || location.protocol === 'file:') return;
+  const now = Date.now();
+  if (now - updateCheckedAt < 20000) return;   // focus + pageshow + visibilitychange together = one check
+  updateCheckedAt = now;
+  const stop = new AbortController();
+  setTimeout(() => stop.abort(), 6000);        // never hang on a bad connection
+  fetch(location.pathname + '?check=' + now, { cache: 'no-store', signal: stop.signal })
+    .then(r => r.ok ? r.text() : '')
+    .then(html => {
+      const live = html.match(/app\.js\?v=([\w.-]+)/)?.[1];
+      if (!live || live === APP_VERSION) return;
+      // if a reload for this version already came back old (a stubborn cache), don't loop
+      if (sessionStorage.getItem('reloadedFor') === live) return;
+      sessionStorage.setItem('reloadedFor', live);
+      reloadWhenIdle(live, 0);
+    })
+    .catch(() => {});
+}
+function reloadWhenIdle(live, tries) {
+  if (savesRunning > 0 && tries < 20) { setTimeout(() => reloadWhenIdle(live, tries + 1), 500); return; }
+  // (the in-progress flight is already kept on the device on every change, so nothing to do)
+  // a new address (?v=...) so the device can't hand back its cached copy of the page
+  location.replace(location.pathname + '?v=' + encodeURIComponent(live));
+}
+setTimeout(checkForUpdate, 1500);   // also once on opening (the page itself may be a cached copy)
 
 // ── Interface ─────────────────────────────────────────────
 // Three states on the fly tab: plan (choose a route), flying, landed.
@@ -1596,7 +1634,9 @@ function ddmmyyyy(d) {
 // f = the landed flight, landT = the real time it landed.
 // The flight's own id is reused as the document id, so if two open tabs both land the
 // same flight, the second save is refused by the rules (no edits) instead of duplicating.
+let savesRunning = 0;   // an update reload waits for these (see "Updates")
 async function saveToHistory(f, landT) {
+  savesRunning++;
   try {
     const DB = await dbReady;
     const h = await DB.loadFlights();
@@ -1626,6 +1666,8 @@ async function saveToHistory(f, landT) {
   } catch(e) {
     console.error(e);
     setPill('couldn’t save this flight. check your connection.');
+  } finally {
+    savesRunning--;
   }
 }
 
