@@ -48,6 +48,63 @@ const CITIES = [
   {n:'almaty',lat:43.22,lng:76.85,c:'kazakhstan'},{n:'tashkent',lat:41.30,lng:69.24,c:'uzbekistan'},
   {n:'ulaanbaatar',lat:47.91,lng:106.88,c:'mongolia'},{n:'krasnoyarsk',lat:56.01,lng:92.87,c:'russia'},
   {n:'perth',lat:-31.95,lng:115.86,c:'australia'},{n:'jaffna',lat:9.67,lng:80.02,c:'sri lanka'},
+  // added nov 2026: every city has another within a 1h30 flight (gaps only across open ocean),
+  // plus empty land filled in and a few island stepping-stones
+  {n:'bordeaux',lat:44.84,lng:-0.58,c:'france'},{n:'cusco',lat:-13.53,lng:-71.97,c:'peru'},
+  {n:'jaipur',lat:26.91,lng:75.79,c:'india'},{n:'minsk',lat:53.90,lng:27.56,c:'belarus'},
+  {n:'mendoza',lat:-32.89,lng:-68.84,c:'argentina'},{n:'islamabad',lat:33.68,lng:73.05,c:'pakistan'},
+  {n:'maracaibo',lat:10.65,lng:-71.64,c:'venezuela'},{n:'antalya',lat:36.90,lng:30.71,c:'türkiye'},
+  {n:'muscat',lat:23.59,lng:58.41,c:'oman'},{n:'hohhot',lat:40.84,lng:111.75,c:'china'},
+  {n:'bengaluru',lat:12.97,lng:77.59,c:'india'},{n:'belgrade',lat:44.79,lng:20.45,c:'serbia'},
+  {n:'amman',lat:31.95,lng:35.93,c:'jordan'},{n:'varanasi',lat:25.32,lng:82.97,c:'india'},
+  {n:'phuket',lat:7.88,lng:98.39,c:'thailand'},{n:'irkutsk',lat:52.29,lng:104.30,c:'russia'},
+  {n:'monterrey',lat:25.69,lng:-100.32,c:'mexico'},{n:'upington',lat:-28.45,lng:21.26,c:'south africa'},
+  {n:'yangon',lat:16.84,lng:96.17,c:'myanmar'},{n:'porto alegre',lat:-30.03,lng:-51.23,c:'brazil'},
+  {n:'libreville',lat:0.42,lng:9.47,c:'gabon'},{n:'kingston',lat:17.97,lng:-76.79,c:'jamaica'},
+  {n:'da nang',lat:16.05,lng:108.22,c:'vietnam'},{n:'juba',lat:4.86,lng:31.57,c:'south sudan'},
+  {n:'atlanta',lat:33.75,lng:-84.39,c:'united states'},{n:'new orleans',lat:29.95,lng:-90.07,c:'united states'},
+  {n:'salta',lat:-24.79,lng:-65.41,c:'argentina'},{n:'iquitos',lat:-3.75,lng:-73.25,c:'peru'},
+  {n:'phoenix',lat:33.45,lng:-112.07,c:'united states'},{n:'chihuahua',lat:28.63,lng:-106.07,c:'mexico'},
+  {n:'boise',lat:43.62,lng:-116.20,c:'united states'},{n:'las vegas',lat:36.17,lng:-115.14,c:'united states'},
+  {n:'kisangani',lat:0.52,lng:25.20,c:'dr congo'},{n:'mbandaka',lat:0.05,lng:18.26,c:'dr congo'},
+  {n:'asmara',lat:15.32,lng:38.93,c:'eritrea'},{n:'jeddah',lat:21.49,lng:39.19,c:'saudi arabia'},
+  {n:'juneau',lat:58.30,lng:-134.42,c:'united states'},{n:'prince george',lat:53.92,lng:-122.75,c:'canada'},
+  {n:'nouadhibou',lat:20.94,lng:-17.04,c:'mauritania'},{n:'las palmas',lat:28.12,lng:-15.43,c:'spain'},
+  {n:'kerikeri',lat:-35.23,lng:173.95,c:'new zealand'},{n:'norfolk island',lat:-29.06,lng:167.96,c:'australia'},
+  {n:'lord howe island',lat:-31.55,lng:159.08,c:'australia'},{n:'windhoek',lat:-22.56,lng:17.07,c:'namibia'},
+  {n:'lubango',lat:-14.92,lng:13.49,c:'angola'},{n:'luanda',lat:-8.84,lng:13.23,c:'angola'},
+  {n:'kuching',lat:1.55,lng:110.35,c:'malaysia'},{n:'kota kinabalu',lat:5.98,lng:116.07,c:'malaysia'},
+  {n:'cebu',lat:10.32,lng:123.89,c:'philippines'},{n:'adelaide',lat:-34.93,lng:138.60,c:'australia'},
+  {n:'ceduna',lat:-32.13,lng:133.68,c:'australia'},{n:'forrest',lat:-30.84,lng:128.11,c:'australia'},
+  {n:'kalgoorlie',lat:-30.75,lng:121.47,c:'australia'},{n:'carnarvon',lat:-24.88,lng:113.66,c:'australia'},
+  {n:'port hedland',lat:-20.31,lng:118.58,c:'australia'},{n:'broome',lat:-17.96,lng:122.24,c:'australia'},
+  {n:'kupang',lat:-10.18,lng:123.61,c:'indonesia'},{n:'denpasar',lat:-8.65,lng:115.22,c:'indonesia'},
+  {n:'edinburgh',lat:55.95,lng:-3.19,c:'united kingdom'},{n:'tórshavn',lat:62.01,lng:-6.77,c:'faroe islands'},
+  {n:'reykjavík',lat:64.15,lng:-21.94,c:'iceland'},{n:'kulusuk',lat:65.57,lng:-37.19,c:'greenland'},
+  {n:'nuuk',lat:64.18,lng:-51.72,c:'greenland'},{n:'iqaluit',lat:63.75,lng:-68.52,c:'canada'},
+  {n:'kuujjuaq',lat:58.10,lng:-68.40,c:'canada'},{n:'chibougamau',lat:49.91,lng:-74.37,c:'canada'},
+  {n:'xining',lat:36.62,lng:101.78,c:'china'},{n:'astana',lat:51.17,lng:71.45,c:'kazakhstan'},
+  {n:'syktyvkar',lat:61.67,lng:50.84,c:'russia'},{n:'herat',lat:34.35,lng:62.20,c:'afghanistan'},
+  {n:'harare',lat:-17.83,lng:31.05,c:'zimbabwe'},{n:'aktobe',lat:50.28,lng:57.17,c:'kazakhstan'},
+  {n:'porto velho',lat:-8.76,lng:-63.90,c:'brazil'},{n:'khanty-mansiysk',lat:61.00,lng:69.02,c:'russia'},
+  {n:'denver',lat:39.74,lng:-104.99,c:'united states'},{n:'harbin',lat:45.80,lng:126.53,c:'china'},
+  {n:'hovd',lat:48.00,lng:91.64,c:'mongolia'},{n:'chongqing',lat:29.56,lng:106.55,c:'china'},
+  {n:'brasília',lat:-15.79,lng:-47.88,c:'brazil'},{n:'kano',lat:12.00,lng:8.52,c:'nigeria'},
+  {n:'alice springs',lat:-23.70,lng:133.88,c:'australia'},{n:'cuiabá',lat:-15.60,lng:-56.10,c:'brazil'},
+  {n:'volgograd',lat:48.71,lng:44.51,c:'russia'},{n:'são gabriel da cachoeira',lat:-0.13,lng:-67.09,c:'brazil'},
+  {n:'boa vista',lat:2.82,lng:-60.67,c:'brazil'},{n:'santarém',lat:-2.44,lng:-54.71,c:'brazil'},
+  {n:'ouagadougou',lat:12.37,lng:-1.53,c:'burkina faso'},{n:'lubumbashi',lat:-11.66,lng:27.48,c:'dr congo'},
+  {n:'fort mcmurray',lat:56.73,lng:-111.38,c:'canada'},{n:'nukus',lat:42.46,lng:59.60,c:'uzbekistan'},
+  {n:'n\'djamena',lat:12.13,lng:15.06,c:'chad'},{n:'faya-largeau',lat:17.92,lng:19.11,c:'chad'},
+  {n:'el fasher',lat:13.63,lng:25.35,c:'sudan'},{n:'kufra',lat:24.18,lng:23.31,c:'libya'},
+  {n:'sebha',lat:27.04,lng:14.43,c:'libya'},{n:'oulu',lat:65.01,lng:25.47,c:'finland'},
+  {n:'novosibirsk',lat:55.03,lng:82.92,c:'russia'},{n:'honolulu',lat:21.31,lng:-157.86,c:'united states'},
+  {n:'suva',lat:-18.14,lng:178.44,c:'fiji'},{n:'papeete',lat:-17.54,lng:-149.57,c:'french polynesia'},
+  {n:'nouméa',lat:-22.28,lng:166.46,c:'new caledonia'},{n:'port vila',lat:-17.73,lng:168.32,c:'vanuatu'},
+  {n:'malé',lat:4.18,lng:73.51,c:'maldives'},{n:'port louis',lat:-20.16,lng:57.50,c:'mauritius'},
+  {n:'victoria',lat:-4.62,lng:55.45,c:'seychelles'},{n:'praia',lat:14.93,lng:-23.51,c:'cabo verde'},
+  {n:'ponta delgada',lat:37.74,lng:-25.68,c:'portugal'},{n:'longyearbyen',lat:78.22,lng:15.65,c:'svalbard'},
+  {n:'easter island',lat:-27.11,lng:-109.35,c:'chile'},
 ];
 // Each city's main airport code, for the boarding passes.
 const AIRPORTS = {
@@ -62,21 +119,51 @@ const AIRPORTS = {
   'stockholm':'ARN', 'auckland':'AKL', 'melbourne':'MEL', 'houston':'IAH', 'anchorage':'ANC', 'havana':'HAV',
   'caracas':'CCS', 'la paz':'LPB', 'dakar':'DSS', 'almaty':'ALA', 'tashkent':'TAS', 'ulaanbaatar':'UBN',
   'krasnoyarsk':'KJA', 'perth':'PER', 'jaffna':'JAF',
+  'bordeaux':'BOD', 'cusco':'CUZ', 'jaipur':'JAI', 'minsk':'MSQ', 'mendoza':'MDZ', 'islamabad':'ISB', 'maracaibo':'MAR',
+  'antalya':'AYT', 'muscat':'MCT', 'hohhot':'HET', 'bengaluru':'BLR', 'belgrade':'BEG', 'amman':'AMM', 'varanasi':'VNS',
+  'phuket':'HKT', 'irkutsk':'IKT', 'monterrey':'MTY', 'upington':'UTN', 'yangon':'RGN', 'porto alegre':'POA', 'libreville':'LBV',
+  'kingston':'KIN', 'da nang':'DAD', 'juba':'JUB', 'atlanta':'ATL', 'new orleans':'MSY', 'salta':'SLA', 'iquitos':'IQT',
+  'phoenix':'PHX', 'chihuahua':'CUU', 'boise':'BOI', 'las vegas':'LAS', 'kisangani':'FKI', 'mbandaka':'MDK', 'asmara':'ASM',
+  'jeddah':'JED', 'juneau':'JNU', 'prince george':'YXS', 'nouadhibou':'NDB', 'las palmas':'LPA', 'kerikeri':'KKE', 'norfolk island':'NLK',
+  'lord howe island':'LDH', 'windhoek':'WDH', 'lubango':'SDD', 'luanda':'LAD', 'kuching':'KCH', 'kota kinabalu':'BKI', 'cebu':'CEB',
+  'adelaide':'ADL', 'ceduna':'CED', 'forrest':'FOS', 'kalgoorlie':'KGI', 'carnarvon':'CVQ', 'port hedland':'PHE', 'broome':'BME',
+  'kupang':'KOE', 'denpasar':'DPS', 'edinburgh':'EDI', 'tórshavn':'FAE', 'reykjavík':'KEF', 'kulusuk':'KUS', 'nuuk':'GOH',
+  'iqaluit':'YFB', 'kuujjuaq':'YVP', 'chibougamau':'YMT', 'xining':'XNN', 'astana':'NQZ', 'syktyvkar':'SCW', 'herat':'HEA',
+  'harare':'HRE', 'aktobe':'AKX', 'porto velho':'PVH', 'khanty-mansiysk':'HMA', 'denver':'DEN', 'harbin':'HRB', 'hovd':'HVD',
+  'chongqing':'CKG', 'brasília':'BSB', 'kano':'KAN', 'alice springs':'ASP', 'cuiabá':'CGB', 'volgograd':'VOG', 'são gabriel da cachoeira':'SJL',
+  'boa vista':'BVB', 'santarém':'STM', 'ouagadougou':'OUA', 'lubumbashi':'FBM', 'fort mcmurray':'YMM', 'nukus':'NCU', 'n\'djamena':'NDJ',
+  'faya-largeau':'FYT', 'el fasher':'ELF', 'kufra':'AKF', 'sebha':'SEB', 'oulu':'OUL', 'novosibirsk':'OVB', 'honolulu':'HNL',
+  'suva':'SUV', 'papeete':'PPT', 'nouméa':'NOU', 'port vila':'VLI', 'malé':'MLE', 'port louis':'MRU', 'victoria':'SEZ',
+  'praia':'RAI', 'ponta delgada':'PDL', 'longyearbyen':'LYR', 'easter island':'IPC',
 };
 // Each city's continent, for the flight map's colours and filter (and stats later).
 const CONTINENTS = [
   { id: 'europe', label: 'europe', color: '#8cc4ff', cities: ['london', 'paris', 'moscow', 'istanbul', 'amsterdam', 'berlin',
-    'madrid', 'rome', 'lisbon', 'vienna', 'warsaw', 'stockholm'] },
+    'madrid', 'rome', 'lisbon', 'vienna', 'warsaw', 'stockholm',
+    'bordeaux', 'minsk', 'belgrade', 'edinburgh', 'tórshavn', 'reykjavík', 'syktyvkar', 'volgograd', 'oulu',
+    'ponta delgada', 'longyearbyen'] },
   { id: 'asia', label: 'asia', color: '#ffbd5a', cities: ['tokyo', 'dubai', 'singapore', 'mumbai', 'beijing', 'shanghai', 'delhi',
     'osaka', 'karachi', 'dhaka', 'bangkok', 'kolkata', 'jakarta', 'seoul', 'taipei', 'hong kong', 'kuala lumpur', 'manila',
-    'riyadh', 'tehran', 'baghdad', 'lahore', 'almaty', 'tashkent', 'ulaanbaatar', 'krasnoyarsk', 'jaffna'] },
+    'riyadh', 'tehran', 'baghdad', 'lahore', 'almaty', 'tashkent', 'ulaanbaatar', 'krasnoyarsk', 'jaffna',
+    'jaipur', 'islamabad', 'antalya', 'muscat', 'hohhot', 'bengaluru', 'amman', 'varanasi', 'phuket', 'irkutsk',
+    'yangon', 'da nang', 'jeddah', 'kuching', 'kota kinabalu', 'cebu', 'kupang', 'denpasar', 'xining', 'astana', 'herat',
+    'aktobe', 'khanty-mansiysk', 'harbin', 'hovd', 'chongqing', 'nukus', 'novosibirsk', 'malé'] },
   { id: 'africa', label: 'africa', color: '#ff8f87', cities: ['cairo', 'nairobi', 'cape town', 'lagos', 'kinshasa', 'johannesburg',
-    'casablanca', 'accra', 'addis ababa', 'dakar'] },
+    'casablanca', 'accra', 'addis ababa', 'dakar',
+    'upington', 'libreville', 'juba', 'kisangani', 'mbandaka', 'asmara', 'nouadhibou', 'las palmas', 'windhoek',
+    'lubango', 'luanda', 'harare', 'kano', 'ouagadougou', 'lubumbashi', 'n\'djamena', 'faya-largeau', 'el fasher',
+    'kufra', 'sebha', 'port louis', 'victoria', 'praia'] },
   { id: 'north america', label: 'n. america', color: '#c3a6ff', cities: ['new york', 'los angeles', 'mexico city', 'chicago',
-    'toronto', 'miami', 'vancouver', 'houston', 'anchorage', 'havana'] },
+    'toronto', 'miami', 'vancouver', 'houston', 'anchorage', 'havana',
+    'monterrey', 'kingston', 'atlanta', 'new orleans', 'phoenix', 'chihuahua', 'boise', 'las vegas', 'juneau',
+    'prince george', 'kulusuk', 'nuuk', 'iqaluit', 'kuujjuaq', 'chibougamau', 'denver', 'fort mcmurray'] },
   { id: 'south america', label: 's. america', color: '#74e0a6', cities: ['são paulo', 'bogotá', 'lima', 'santiago', 'buenos aires',
-    'caracas', 'la paz'] },
-  { id: 'oceania', label: 'oceania', color: '#5fd8e6', cities: ['sydney', 'auckland', 'melbourne', 'perth'] },
+    'caracas', 'la paz',
+    'cusco', 'mendoza', 'maracaibo', 'porto alegre', 'salta', 'iquitos', 'porto velho', 'brasília', 'cuiabá',
+    'são gabriel da cachoeira', 'boa vista', 'santarém'] },
+  { id: 'oceania', label: 'oceania', color: '#5fd8e6', cities: ['sydney', 'auckland', 'melbourne', 'perth',
+    'kerikeri', 'norfolk island', 'lord howe island', 'adelaide', 'ceduna', 'forrest', 'kalgoorlie', 'carnarvon',
+    'port hedland', 'broome', 'alice springs', 'honolulu', 'suva', 'papeete', 'nouméa', 'port vila', 'easter island'] },
 ];
 const CONTINENT_OF = {};
 CONTINENTS.forEach(k => k.cities.forEach(n => { CONTINENT_OF[n] = k; }));
@@ -366,7 +453,7 @@ let labelBoxes = [];
 function drawCities() {
   const showAll = zoom >= 1.7;
   labelBoxes = [];
-  const ends = currentEnds();
+  const ends = currentEnds(), labels = [];
   for (const c of CITIES) {
     const isFrom = ends.from === c, isTo = ends.to === c;
     const target = c === pressedCity ? 2.4 : c === hoverCity ? 2.0 : (isFrom || isTo) ? 1.6 : 1;
@@ -384,11 +471,20 @@ function drawCities() {
       ctx.fillStyle = c === hoverCity || c === pressedCity ? '#ffffff' : 'rgba(220,235,255,0.75)';
       ctx.beginPath(); ctx.arc(p.sx, p.sy, r, 0, Math.PI * 2); ctx.fill();
     }
-    if (showAll || isFrom || isTo || c === hoverCity || c === pressedCity) {
-      const lx = p.sx + r + 5, ly = p.sy + 4;
-      drawLabel(c.n, lx, ly, isTo ? '#ffd79a' : isFrom ? '#cfe6ff' : 'rgba(235,242,255,0.92)');
-      labelBoxes.push({ c, x0: p.sx - r, x1: lx + ctx.measureText(c.n).width, y0: ly - 12, y1: ly + 4 });
-    }
+    const must = isFrom || isTo || c === hoverCity || c === pressedCity;
+    if (showAll || must) labels.push({ c, p, r, must, color: isTo ? '#ffd79a' : isFrom ? '#cfe6ff' : 'rgba(235,242,255,0.92)' });
+  }
+  // Names after all the dots. With many cities close together, a name that would overlap one
+  // already drawn is skipped (zoom in further to see it). The chosen/hovered ones go first and
+  // always show; the rest in list order, so the big original cities win over the small ones.
+  ctx.font = FONT_LABEL;
+  labels.sort((a, b) => b.must - a.must);
+  for (const { c, p, r, must, color } of labels) {
+    const lx = p.sx + r + 5, ly = p.sy + 4;
+    const box = { c, x0: p.sx - r, x1: lx + ctx.measureText(c.n).width, y0: ly - 12, y1: ly + 4 };
+    if (!must && labelBoxes.some(b => box.x0 < b.x1 + 3 && box.x1 + 3 > b.x0 && box.y0 < b.y1 && box.y1 > b.y0)) continue;
+    drawLabel(c.n, lx, ly, color);
+    labelBoxes.push(box);
   }
 }
 
@@ -591,10 +687,11 @@ let mouseX = 0, mouseY = 0;
 
 function hitCity(x, y, touch) {
   const max = touch ? 24 : 14;
-  let best = null, bestD = max, onDot = null;
-  for (const c of CITIES) {   // right on a dot wins over a name drawn across it
+  let best = null, bestD = max, onDot = null, dotD = 6;
+  for (const c of CITIES) {   // right on a dot wins over a name drawn across it (nearest dot, as they can be close)
     const p = projectLL(c.lat, c.lng);
-    if (p.vis && Math.hypot(p.sx - x, p.sy - y) < 6) { onDot = c; break; }
+    const d = p.vis ? Math.hypot(p.sx - x, p.sy - y) : Infinity;
+    if (d < dotD) { onDot = c; dotD = d; }
   }
   if (onDot) return onDot;
   const pad = touch ? 6 : 2;  // then a city's name (latest drawn is on top)

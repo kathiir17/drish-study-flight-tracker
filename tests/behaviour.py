@@ -413,8 +413,15 @@ with sync_playwright() as p:
     page.goto(BASE); page.wait_for_timeout(1500)
     page.evaluate("localStorage.clear()")
     codes = page.evaluate("CITIES.map(c => c.a)")
-    ok(len(codes) == 70 and all(isinstance(c, str) and len(c) == 3 and c.isupper() for c in codes) and len(set(codes)) == 70,
-       "all 70 cities have their own 3-letter airport code")
+    ok(len(codes) == 179 and all(isinstance(c, str) and len(c) == 3 and c.isupper() for c in codes) and len(set(codes)) == 179,
+       "all 179 cities have their own 3-letter airport code")
+    # every city has another within a 1h30 flight, except the island stepping-stones out in open ocean
+    islands = ['honolulu', 'suva', 'papeete', 'nouméa', 'port vila', 'malé', 'port louis', 'victoria', 'praia',
+               'ponta delgada', 'longyearbyen', 'easter island']
+    stuck = page.evaluate("""islands => CITIES.filter(c => !islands.includes(c.n) &&
+        !CITIES.some(o => o !== c && routeMs(routeKm(c, o)) <= 90 * 60000)).map(c => c.n)""", islands)
+    ok(stuck == [], "every mainland city has a 1h30 flight somewhere: stuck = " + str(stuck))
+    ok(page.evaluate("routeMs(routeKm(findCity('krasnoyarsk'), findCity('irkutsk'))) / 60000") < 90, "krasnoyarsk is no longer stuck (irkutsk under 1h30)")
     ok(page.evaluate("[findCity('london').a, findCity('tokyo').a, findCity('jaffna').a].join()") == "LHR,HND,JAF", "london LHR, tokyo HND, jaffna JAF")
     sg = page.evaluate("[seatGate('abc123'), seatGate('abc123'), seatGate('zzz999')]")
     import re

@@ -58,6 +58,11 @@ The filename must stay `index.html` for Pages to serve it.
   (`computeLayout`, ResizeObserver) and eases the globe into place; `--globe-cx` centres
   the top message pill over the globe. Fly tab: plan → flying → landed blocks, plus a
   speed segmented control (1x–10000x) shown before takeoff and in flight.
+- Cities (`CITIES`, 179): every city has another within a 1h30 flight (~1,015 km), except
+  the open-ocean island stepping-stones (honolulu, suva, papeete, …); tests/behaviour.py
+  checks this, so a new city must keep it true. Each needs a real airport code
+  (`AIRPORTS`) and a continent. Zoomed in, a name that would overlap one already drawn is
+  skipped (list order = priority, so the original big cities come first).
 - Pick from/to by tapping cities on the globe (1st = from, 2nd = to) or typing
   (autocomplete with country, arrow keys). Pointer events handle mouse, touch drag and
   pinch; Safari trackpad pinch comes as gesture events.
