@@ -727,6 +727,27 @@ with sync_playwright() as p:
     ok(ac <= inp, "suggestions open above the field")
     ok(not errs, "no console errors: " + str(errs))
     ctx.close()
+
+    print("ipad: globe never stays squished")
+    ctx, page, errs = new_page(b, viewport={"width": 1180, "height": 820}, device_scale_factor=2, is_mobile=True, has_touch=True)
+    page.goto(BASE); page.wait_for_timeout(1000)
+    def matches():
+        return page.evaluate("""(() => { const r = canvas.getBoundingClientRect();
+          return Math.abs(W - r.width) < 1 && Math.abs(H - r.height) < 1
+            && canvas.width === Math.round(r.width * DPR) && canvas.height === Math.round(r.height * DPR); })()""")
+    ok(matches(), "drawing size matches the screen at start")
+    r0 = page.evaluate("baseR")
+    # what stale iPad Safari leaves behind: sizes from the other orientation, no resize event
+    page.evaluate("W = 820; H = 1180; canvas.width = 1640; canvas.height = 2360; ctx.setTransform(2,0,0,2,0,0)")
+    page.wait_for_timeout(200)
+    ok(matches(), "a stale size fixes itself on the next frame, no event needed")
+    ok(abs(page.evaluate("baseR") - r0) < 1, "and the globe is back to its size")
+    page.set_viewport_size({"width": 820, "height": 1180}); page.wait_for_timeout(500)
+    ok(matches(), "rotating to portrait resizes the drawing")
+    page.evaluate("document.dispatchEvent(new Event('visibilitychange'))"); page.wait_for_timeout(400)
+    ok(matches(), "coming back to the app keeps it right")
+    ok(not errs, "no console errors: " + str(errs))
+    ctx.close()
     b.close()
 
 print("\n" + ("ALL PASSED" if not fails else f"{fails} FAILED"))

@@ -191,13 +191,29 @@ function relayout(snap) {
   document.documentElement.style.setProperty('--panel-h', (H - panelEl.getBoundingClientRect().top) + 'px');
   if (snap) { CX = target.cx; CY = target.cy; baseR = target.r; R = baseR * zoom; }
 }
+// The canvas's drawing size must match its size on screen, or Safari stretches the drawing
+// (a squished globe). So measure the canvas itself, not window.innerWidth/innerHeight: iPad
+// Safari, coming back from the background after a rotation or Split View / Stage Manager
+// resize, can skip the resize event or report stale window sizes.
+function screenSize() {
+  const r = canvas.getBoundingClientRect();
+  return { w: r.width || window.innerWidth, h: r.height || window.innerHeight };
+}
+function wantDPR() { return Math.min(window.devicePixelRatio || 1, 3); }  // full Retina sharpness
 function resize() {
-  DPR = Math.min(window.devicePixelRatio || 1, 3);  // full Retina sharpness
-  W = window.innerWidth; H = window.innerHeight;
+  DPR = wantDPR();
+  const s = screenSize();
+  W = s.w; H = s.h;
   canvas.width = Math.round(W * DPR); canvas.height = Math.round(H * DPR);
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   relayout(true);
 }
+// Cheap check, run every frame and on return: resize only if something no longer matches.
+function checkSize() {
+  const s = screenSize();
+  if (Math.abs(s.w - W) > 0.5 || Math.abs(s.h - H) > 0.5 || wantDPR() !== DPR) resize();
+}
+if (window.ResizeObserver) new ResizeObserver(checkSize).observe(canvas);
 function easeLayout(dt) {
   if (!target) return;
   const k = reduceMotion.matches ? 1 : 1 - Math.exp(-dt / 0.12);
@@ -992,6 +1008,8 @@ speedBtns.forEach(b => b.addEventListener('click', () => {
 function onReturn() {
   if (document.hidden) return;
   if (audioCtx && audioCtx.state !== 'running') audioCtx.resume().catch(() => {});
+  checkSize();
+  setTimeout(checkSize, 300);   // iOS can settle its sizes a moment after showing the page
   tick();
 }
 document.addEventListener('visibilitychange', onReturn);
@@ -2528,6 +2546,7 @@ function loop(t) {
   t = t || performance.now();
   frameDt = lastFrame ? Math.min(0.1, (t - lastFrame) / 1000) : 1 / 60;   // seconds since last frame
   lastFrame = t;
+  checkSize();
   easeLayout(frameDt);
   updateCamera(frameDt);
   ctx.clearRect(0, 0, W, H);
