@@ -441,8 +441,9 @@ function drawGlobe() {
 }
 
 const FONT_LABEL = '500 12px ui-rounded, "SF Pro Rounded", -apple-system, system-ui, sans-serif';
-function drawLabel(text, x, y, color) {
-  ctx.font = FONT_LABEL;
+const FONT_HERE = '500 10px ui-rounded, "SF Pro Rounded", -apple-system, system-ui, sans-serif';
+function drawLabel(text, x, y, color, font) {
+  ctx.font = font || FONT_LABEL;
   ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(4,9,20,0.75)'; ctx.lineJoin = 'round';
   ctx.strokeText(text, x, y);
   ctx.fillStyle = color; ctx.fillText(text, x, y);
@@ -454,6 +455,8 @@ function drawCities() {
   const showAll = zoom >= 1.7;
   labelBoxes = [];
   const ends = currentEnds(), labels = [];
+  // "you're here": where she last landed, while she's planning (until she picks another start)
+  const youHere = here && activeView === 'fly' && uiState() === 'plan' && (!sel.from || sel.from === here) ? here : null;
   for (const c of CITIES) {
     const isFrom = ends.from === c, isTo = ends.to === c;
     const target = c === pressedCity ? 2.4 : c === hoverCity ? 2.0 : (isFrom || isTo) ? 1.6 : 1;
@@ -461,6 +464,13 @@ function drawCities() {
     const p = projectLL(c.lat, c.lng);
     if (!p.vis) continue;
     const r = 2.4 * c.scale;
+    if (c === youHere) {   // a soft ring breathing outwards (a still one with reduced motion)
+      const k = reduceMotion.matches ? 0.35 : (performance.now() / 2600) % 1;
+      ctx.strokeStyle = `rgba(140,196,255,${(0.6 * (1 - k)).toFixed(3)})`; ctx.lineWidth = 1.4;
+      ctx.beginPath(); ctx.arc(p.sx, p.sy, r + 3 + k * 11, 0, Math.PI * 2); ctx.stroke();
+      ctx.fillStyle = 'rgba(140,196,255,0.16)';
+      ctx.beginPath(); ctx.arc(p.sx, p.sy, r + 4, 0, Math.PI * 2); ctx.fill();
+    }
     if (isTo) {
       ctx.fillStyle = '#ffbd5a'; ctx.shadowColor = 'rgba(255,189,90,0.8)'; ctx.shadowBlur = 10;
       ctx.beginPath(); ctx.arc(p.sx, p.sy, r, 0, Math.PI * 2); ctx.fill(); ctx.shadowBlur = 0;
@@ -471,8 +481,8 @@ function drawCities() {
       ctx.fillStyle = c === hoverCity || c === pressedCity ? '#ffffff' : 'rgba(220,235,255,0.75)';
       ctx.beginPath(); ctx.arc(p.sx, p.sy, r, 0, Math.PI * 2); ctx.fill();
     }
-    const must = isFrom || isTo || c === hoverCity || c === pressedCity;
-    if (showAll || must) labels.push({ c, p, r, must, color: isTo ? '#ffd79a' : isFrom ? '#cfe6ff' : 'rgba(235,242,255,0.92)' });
+    const must = isFrom || isTo || c === hoverCity || c === pressedCity || c === youHere;
+    if (showAll || must) labels.push({ c, p, r, must, color: isTo ? '#ffd79a' : isFrom || c === youHere ? '#cfe6ff' : 'rgba(235,242,255,0.92)' });
   }
   // Names after all the dots. With many cities close together, a name that would overlap one
   // already drawn is skipped (zoom in further to see it). The chosen/hovered ones go first and
@@ -481,9 +491,12 @@ function drawCities() {
   labels.sort((a, b) => b.must - a.must);
   for (const { c, p, r, must, color } of labels) {
     const lx = p.sx + r + 5, ly = p.sy + 4;
-    const box = { c, x0: p.sx - r, x1: lx + ctx.measureText(c.n).width, y0: ly - 12, y1: ly + 4 };
+    const box = { c, x0: p.sx - r, x1: lx + ctx.measureText(c.n).width, y0: ly - 12, y1: ly + (c === youHere ? 16 : 4) };
     if (!must && labelBoxes.some(b => box.x0 < b.x1 + 3 && box.x1 + 3 > b.x0 && box.y0 < b.y1 && box.y1 > b.y0)) continue;
     drawLabel(c.n, lx, ly, color);
+    if (c === youHere) {   // a little caption under the name
+      drawLabel('you’re here', lx, ly + 13, 'rgba(140,196,255,0.85)', FONT_HERE); ctx.font = FONT_LABEL;
+    }
     labelBoxes.push(box);
   }
 }
@@ -1041,6 +1054,7 @@ function land() {
   persistFlight(); // clears the stored in-progress flight
   playChime('landing');
   landLivePass();
+  here = flight.to; landedIn.add(flight.to.n);   // she's now here (no need to wait for the save)
   renderState();
   saveToHistory(flight, landT);
 }
@@ -1077,6 +1091,7 @@ function resumeFlight() {
 
 speedBtns.forEach(b => b.addEventListener('click', () => {
   chosenSpeed = Number(b.dataset.speed); showSpeed(chosenSpeed);
+  if (nearOpen && !flight) renderNear();   // the suggestion groups follow the speed
   if (!flight || flight.landed) return;   // before takeoff it just sets the speed to fly at
   tick();                        // land first if it was already due at the old speed
   if (flight.landed) return;
@@ -1155,7 +1170,11 @@ setTimeout(checkForUpdate, 1500);   // also once on opening (the page itself may
 // Three states on the fly tab: plan (choose a route), flying, landed.
 const sel = { from: null, to: null, module: null };   // the flight being planned (module stays chosen between flights)
 const inpFrom = $('inp-from'), inpTo = $('inp-to');
-const cardPlan = $('card-plan'), cardFlight = $('card-flight'), cardLanded = $('card-landed');
+const cardPlan = $('card-plan'), cardFlight = $('card-flight'), cardLanded = $('card-landed'), cardNear = $('card-near');
+let here = null;                 // the city she last landed in (see "Suggestions")
+let landedIn = new Set();        // names of every city she's landed in, for the "new" tags
+let nearOpen = false, nearHover = null;
+let hereShown = false;           // the globe has turned to `here` once (on opening)
 const pomoFocusInp = $('pomo-focus'), pomoBreakInp = $('pomo-break');
 let activeView = 'fly';
 
@@ -1191,11 +1210,15 @@ function setRoute(el, from, to) {   // "london ✈ paris" built safely
 
 function renderState() {
   const st = uiState();
-  cardPlan.hidden = st !== 'plan';
+  if (st !== 'plan') { nearOpen = false; nearHover = null; }
+  cardPlan.hidden = st !== 'plan' || nearOpen;
+  cardNear.hidden = st !== 'plan' || !nearOpen;
   cardFlight.hidden = st !== 'flying';
   cardLanded.hidden = st !== 'landed';
   $('speed-row').hidden = st === 'landed';
-  $('btn-fly').hidden = st !== 'plan';
+  $('btn-fly').hidden = st !== 'plan' || nearOpen;
+  showNearButton();
+  if (st === 'plan' && nearOpen) renderNear();
   document.body.classList.toggle('in-flight', st === 'flying');
   document.body.classList.toggle('paused', st === 'flying' && flight.paused);
   chkPomo.disabled = st === 'flying';
@@ -1243,7 +1266,8 @@ function updatePlan() {
   }
   preview.hidden = !ok;
   if (ok) msg.textContent = '';
-  if (activeView === 'fly' && uiState() === 'plan') {
+  if (activeView === 'fly' && uiState() === 'plan' && nearOpen) setPill('pick somewhere to fly to ✈');
+  else if (activeView === 'fly' && uiState() === 'plan') {
     setPill(!sel.from ? 'tap a city to set off from'
           : !sel.to ? 'now pick where you’re flying to'
           : sel.from === sel.to ? 'pick two different cities'
@@ -1286,6 +1310,7 @@ function updateHud(now) {
 
 // Choosing cities: by tapping the globe (first tap = from, second = to) or by typing.
 function onCityTap(c) {
+  if (nearOpen && uiState() === 'plan') { if (c !== here) pickNear(c); return; }   // the suggestions list is open: a tapped city is the destination
   if (uiState() === 'landed') { stopFlight(); }
   if (uiState() !== 'plan') return;
   if (sel.from === c && !sel.to) sel.from = null;
@@ -1305,6 +1330,120 @@ function faceChoice(c) {
   if (sel.from && sel.to && sel.from !== sel.to) frameRoute(sel.from, sel.to);
   else if (c) faceCity(c);
 }
+
+// ── Suggestions: "fly from where you are" ──
+// `here` is where her newest flight landed. The plan card's top button opens #card-near:
+// every other city from `here`, grouped by study time at the chosen speed, shortest
+// first. Picking one fills the plan card (from = here) and the normal fly button takes over.
+const NEAR_GROUPS = [
+  { max: 45, label: 'under 45 min' },
+  { max: 90, label: '45 min – 1.5 h' },
+  { max: 135, label: '1.5 – 2.25 h' },
+  { max: 180, label: '2.25 – 3 h' },
+  { max: Infinity, label: '3 h +' },
+];
+const NEAR_ROWS = 6;   // rows an open group shows before "show all"
+// Pure: from a city, at a speed, with the set of names she's landed in → the groups.
+function suggestFrom(from, speed, visited) {
+  const groups = NEAR_GROUPS.map(g => ({ label: g.label, max: g.max, items: [] }));
+  for (const c of CITIES) {
+    if (c === from) continue;
+    const km = routeKm(from, c), ms = routeMs(km) / speed;
+    groups.find(g => ms / 60000 <= g.max).items.push({ c, km, ms, isNew: !visited.has(c.n) });
+  }
+  for (const g of groups) g.items.sort((a, b) => a.ms - b.ms);
+  return groups;
+}
+// From the flight list (newest first): where she is, and everywhere she's been.
+function setHereFrom(list) {
+  landedIn = new Set(list.map(f => String(f.to || '').toLowerCase()));
+  const last = list.find(f => findCity(f.to));
+  here = last ? findCity(last.to) : null;
+  if (!here) nearOpen = false;
+  // on opening the app: turn to where she is, unless she's already touched the globe or picked a city
+  if (here && !hereShown && uiState() === 'plan' && !sel.from && !cam.lastInteract && !cam.auto) faceCity(here);
+  if (here) hereShown = true;
+  if (activeView === 'fly') renderState();
+}
+function showNearButton() {
+  const show = !!here && uiState() === 'plan';
+  $('btn-near').hidden = !show;
+  if (show) $('near-btn-city').textContent = `you’re in ${here.n}`;
+}
+let nearOpenGroups = new Set(), nearAll = new Set();
+function openNear() {
+  if (!here) return;
+  closeAC(); closeModuleMenu();
+  nearOpen = true; nearHover = null;
+  nearOpenGroups = new Set(); nearAll = new Set();
+  // the shortest group starts open; if it has only one or two places, the next one too
+  const groups = suggestFrom(here, chosenSpeed, landedIn), first = groups.findIndex(g => g.items.length);
+  nearOpenGroups.add(first);
+  if (groups[first].items.length < 3) { const next = groups.findIndex((g, i) => i > first && g.items.length); if (next > 0) nearOpenGroups.add(next); }
+  sel.from = here; sel.to = null; inpTo.value = '';
+  renderState();
+  document.querySelector('.panel-body').scrollTop = 0;
+  cam.auto = viewCentredOn(ll2xyz(here.lat, here.lng), 2.2);   // close enough to see the short hops
+  setOffFrame(false);
+}
+function closeNear() {
+  nearOpen = false; nearHover = null; hoverCity = null;
+  renderState();
+}
+function pickNear(c) {
+  sel.from = here; sel.to = c;
+  nearOpen = false; nearHover = null; hoverCity = null;
+  renderState();
+  frameRoute(here, c);
+}
+function renderNear() {
+  $('near-title').textContent = here.n;
+  const groups = suggestFrom(here, chosenSpeed, landedIn);
+  const out = [];
+  groups.forEach((g, i) => {
+    if (!g.items.length) return;
+    const open = nearOpenGroups.has(i);
+    const box = el('section', 'near-group');
+    const head = el('button', 'near-group-head');
+    head.type = 'button'; head.setAttribute('aria-expanded', String(open));
+    const chev = svgEl('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true' });
+    chev.append(svgEl('path', { d: 'm9 6 6 6-6 6' }));
+    head.append(el('span', 'near-group-label', g.label),
+                el('span', 'near-group-count', `${g.items.length} place${g.items.length === 1 ? '' : 's'}`), chev);
+    head.addEventListener('click', () => { open ? nearOpenGroups.delete(i) : nearOpenGroups.add(i); renderNear(); });
+    box.append(head);
+    if (open) {
+      const list = el('div', 'near-list');
+      const rows = nearAll.has(i) ? g.items : g.items.slice(0, NEAR_ROWS);
+      for (const it of rows) {
+        const row = el('button', 'near-row'); row.type = 'button';
+        const name = el('span', 'near-city');
+        name.append(el('b', null, it.c.n), el('span', 'near-country', it.c.c));
+        if (it.isNew) name.append(el('span', 'near-new', 'new'));
+        const meta = el('span', 'near-meta');
+        meta.append(el('b', null, durWords(it.ms)), el('span', null, `${fmtNum(it.km)} km`));
+        row.append(name, meta);
+        row.addEventListener('click', () => pickNear(it.c));
+        const on = () => { nearHover = it.c; hoverCity = it.c; };
+        const off = () => { if (nearHover === it.c) { nearHover = null; hoverCity = null; } };
+        row.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') on(); });
+        row.addEventListener('pointerleave', off);
+        row.addEventListener('focus', on); row.addEventListener('blur', off);
+        list.append(row);
+      }
+      if (rows.length < g.items.length) {
+        const more = el('button', 'near-more', `show all ${g.items.length}`); more.type = 'button';
+        more.addEventListener('click', () => { nearAll.add(i); renderNear(); });
+        list.append(more);
+      }
+      box.append(list);
+    }
+    out.push(box);
+  });
+  $('near-groups').replaceChildren(...out);
+}
+$('btn-near').addEventListener('click', openNear);
+$('btn-near-close').addEventListener('click', closeNear);
 
 $('btn-swap').addEventListener('click', () => {
   [sel.from, sel.to] = [sel.to, sel.from];
@@ -1954,6 +2093,7 @@ async function renderHistory() {
     return;
   }
   lastHistory = h;
+  setHereFrom(h);   // a deleted newest flight moves where she is
   count.textContent = h.length ? `${h.length} flight${h.length === 1 ? '' : 's'}` : '';
   const totalKm = h.reduce((s, f) => s + (Number(f.km) || 0), 0);
   $('hist-total').textContent = fmtDist(totalKm);
@@ -2696,6 +2836,7 @@ function loop(t) {
   else {
     if (viewRoute && activeView === 'passes') drawRoute(viewRoute.from, viewRoute.to, 1, false);
     else if (flight) drawRoute(flight.from, flight.to, flightState(now).frac, !flight.landed, flight.paused, t);
+    else if (nearOpen && nearHover && here) drawRoute(here, nearHover, 0, false);   // hovering a suggestion
     else if (sel.from && sel.to && sel.from !== sel.to) drawRoute(sel.from, sel.to, 0, false);
     drawCities();
   }
@@ -2707,4 +2848,5 @@ document.body.classList.add('on-fly');
 resize();
 renderState();
 restoreFlight();   // pick up a flight that was in the air before a refresh
+dbReady.then(DB => DB.loadFlights()).then(setHereFrom).catch(e => console.error(e));   // where she last landed
 requestAnimationFrame(loop);

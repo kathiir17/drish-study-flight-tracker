@@ -12,7 +12,7 @@ const flights = [
 ];
 window.__saved = []; window.__deleted = [];
 window.DB = {
-  loadFlights: async () => [...flights, ...(window.__extra || [])],
+  loadFlights: async () => window.__noFlights ? [] : [...flights, ...(window.__extra || [])],
   addFlight: async f => { window.__saved.push(f); return f.id; },
   deleteFlight: async id => { window.__deleted.push(id); const i = flights.findIndex(f=>f.id===id); if (i>=0) flights.splice(i,1); },
   loadModules: async () => [...(window.__modules || ['anatomy revision'])],
@@ -769,6 +769,60 @@ with sync_playwright() as p:
     ok(page.evaluate("flight && flight.id") == fid and not page.evaluate("flight.landed"), "the flight in the air carries on after the reload")
     page.wait_for_timeout(3000)
     ok(page.url.endswith("?v=zz-newer"), "a device still stuck on the old copy doesn't reload over and over")
+    ok(not errs, "no console errors: " + str(errs))
+    ctx.close()
+
+    print("suggestions: fly from where you are")
+    ctx, page, errs = new_page(b, viewport={"width": 1440, "height": 900})
+    page.goto(BASE); page.wait_for_timeout(1500)
+    page.evaluate("localStorage.clear()")
+    ok(page.evaluate("here && here.n") == "paris", "where she is = her newest flight's destination")
+    ok(page.is_visible("#btn-near") and "paris" in page.inner_text("#btn-near"), "the plan card offers flights from there: " + page.inner_text("#btn-near").replace("\n", " "))
+    x, y, vis = city_xy(page, "paris")
+    ok(vis and abs(x - page.evaluate("CX")) < 60 and abs(y - page.evaluate("CY")) < 60, "on opening, the globe turns to face her")
+    g = page.evaluate("""(() => { const gs = suggestFrom(here, 1, landedIn); const all = gs.flatMap(g => g.items.map(i => i.c.n));
+      return { n: all.length, uniq: new Set(all).size, hasHere: all.includes('paris'),
+        inRange: gs.every((g, i) => g.items.every(it => it.ms / 60000 <= g.max && (i === 0 || it.ms / 60000 > gs[i-1].max))),
+        sorted: gs.every(g => g.items.every((it, k) => !k || g.items[k-1].ms <= it.ms)),
+        london: gs[0].items[0] && gs[0].items[0].c.n, newSingapore: gs.flatMap(g => g.items).find(i => i.c.n === 'singapore').isNew }; })()""")
+    ok(g["n"] == page.evaluate("CITIES.length") - 1 and g["uniq"] == g["n"] and not g["hasHere"], "every other city appears exactly once")
+    ok(g["inRange"] and g["sorted"], "each city sits in its time group, shortest first")
+    ok(g["london"] == "london", "london is the quick hop from paris")
+    ok(g["newSingapore"] is False, "a city she's landed in isn't marked new")
+    half = page.evaluate("(() => { const a = suggestFrom(here, 1, landedIn).flatMap(g => g.items), b = suggestFrom(here, 2, landedIn).flatMap(g => g.items); return a.every(x => Math.abs(b.find(y => y.c === x.c).ms * 2 - x.ms) < 1); })()")
+    ok(half, "at 2x every study time halves")
+    page.click("#btn-near"); page.wait_for_timeout(400)
+    ok(page.is_visible("#card-near") and page.is_hidden("#card-plan") and page.is_hidden("#btn-fly"), "the suggestions replace the plan card")
+    ok(page.locator(".near-group-head[aria-expanded=true]").count() == 2, "a short first group opens the next one with it")
+    n1 = page.locator(".near-row").count()
+    page.click("[data-speed='2']"); page.wait_for_timeout(200)
+    ok(page.locator(".near-group").first.inner_text().startswith("under 45 min") and page.locator(".near-row").count() >= n1, "changing speed regroups the list")
+    page.click("[data-speed='1']"); page.wait_for_timeout(200)
+    page.hover(".near-row >> nth=1"); page.wait_for_timeout(100)
+    ok(page.evaluate("nearHover && hoverCity === nearHover"), "hovering a suggestion lights it up on the globe")
+    page.click(".near-row >> nth=0"); page.wait_for_timeout(300)
+    ok(page.is_visible("#card-plan") and page.input_value("#inp-from") == "paris" and page.input_value("#inp-to") == "london", "picking one fills in the route")
+    fly_click(page)
+    ok(page.evaluate("uiState()") == "flying" and page.evaluate("flight.from.n + '>' + flight.to.n") == "paris>london", "and it flies")
+    ok(page.is_hidden("#btn-near"), "no suggestions button while flying")
+    page.evaluate("flight.virtMs = flight.totalMs + 1; tick()"); page.wait_for_timeout(300)
+    ok(page.evaluate("here.n") == "london" and page.evaluate("landedIn.has('london')"), "landing moves where she is")
+    page.click("#btn-new"); page.wait_for_timeout(200)
+    ok("london" in page.inner_text("#btn-near"), "and the button follows")
+    page.click("#btn-near"); page.wait_for_timeout(300)
+    page.click("#btn-near-close"); page.wait_for_timeout(200)
+    ok(page.is_visible("#card-plan") and page.input_value("#inp-from") == "london", "closing keeps her start and goes back to planning")
+    page.click("#btn-near"); page.wait_for_timeout(2500)
+    x, y, _ = city_xy(page, "amsterdam"); page.mouse.click(x, y); page.wait_for_timeout(200)
+    ok(page.is_visible("#card-plan") and page.input_value("#inp-to") == "amsterdam", "with the list open, tapping a city on the globe picks it")
+    ok(not errs, "no console errors: " + str(errs))
+    ctx.close()
+
+    print("suggestions: no flights yet")
+    ctx, page, errs = new_page(b, viewport={"width": 1440, "height": 900})
+    page.add_init_script("window.__noFlights = true")
+    page.goto(BASE); page.wait_for_timeout(1500)
+    ok(page.evaluate("here") is None and page.is_hidden("#btn-near"), "no flights: no 'you're in' button")
     ok(not errs, "no console errors: " + str(errs))
     ctx.close()
 

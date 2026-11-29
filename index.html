@@ -15,7 +15,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"/>
 <link rel="apple-touch-icon" href="icons/icon-180.png"/>
 <link rel="icon" type="image/svg+xml" href="icons/icon.svg"/>
-<link rel="stylesheet" href="styles.css?v=2026-11-28b"/>
+<link rel="stylesheet" href="styles.css?v=2026-11-29a"/>
 </head>
 <body>
 
@@ -54,6 +54,11 @@
   <section id="view-fly" class="view" aria-label="fly">
 
     <form id="card-plan" class="block" autocomplete="off" novalidate>
+      <button type="button" id="btn-near" class="near-btn" hidden>
+        <span class="near-btn-dot" aria-hidden="true"></span>
+        <span class="near-btn-text"><b id="near-btn-city"></b><span>see flights from here</span></span>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+      </button>
       <div class="route-fields">
         <div class="field">
           <span class="marker from" aria-hidden="true"></span>
@@ -92,6 +97,20 @@
 
       <p id="plan-msg" class="msg" role="alert"></p>
     </form>
+
+    <!-- "fly from here": where she can go from where she last landed, shortest first -->
+    <div id="card-near" class="block" hidden>
+      <div class="near-head">
+        <div>
+          <div class="near-kicker">flying from</div>
+          <h2 id="near-title" class="route-title"></h2>
+        </div>
+        <button type="button" id="btn-near-close" class="icon-btn near-close" aria-label="back to planning">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+        </button>
+      </div>
+      <div id="near-groups"></div>
+    </div>
 
     <div id="card-flight" class="block" hidden>
       <div class="flight-head">
@@ -263,7 +282,7 @@
 <!-- city suggestions: at page level so the panel's scrolling can't clip it; app.js positions it -->
 <ul id="ac" class="ac" role="listbox" hidden></ul>
 
-<script src="app.js?v=2026-11-28b" defer></script>
-<script type="module" src="db.js?v=2026-11-28b"></script>
+<script src="app.js?v=2026-11-29a" defer></script>
+<script type="module" src="db.js?v=2026-11-29a"></script>
 </body>
 </html>

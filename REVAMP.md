@@ -152,6 +152,14 @@ split into 4a (map) and 4b (stats), pushed separately.
 - **layovers and transits.** turns a flight into multiple legs, a real data-model change.
   pause covers most of the long-haul need for now.
 - **to-do list.** fully separate: its own collection, rules and screen.
+- **lock screen progress.** real live activities need a native ios app (not possible for a
+  web app). workable alternative: play a soft cabin hum in flight and set
+  `navigator.mediaSession` metadata + `setPositionState`, so the lock screen / control
+  centre "now playing" shows "london → paris · akt" with a progress bar ios moves by
+  itself. it clashes with her own music (one now-playing slot), and drish sometimes
+  studies with music, so it would be an opt-in toggle. needs testing on a real iphone/ipad.
+- **later ideas (nov 2026 list):** changing module mid-flight (optional `segments` field,
+  rules change), nicer water + state lines (zoomed-in only; no roads), plane-down follow cam.
 - **anyone with the link can delete flights.** known; ignored for now.
 
 ## open questions
