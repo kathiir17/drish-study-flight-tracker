@@ -160,6 +160,10 @@ split into 4a (map) and 4b (stats), pushed separately.
   studies with music, so it would be an opt-in toggle. needs testing on a real iphone/ipad.
 - **later ideas (nov 2026 list):** changing module mid-flight (optional `segments` field,
   rules change), nicer water + state lines (zoomed-in only; no roads), plane-down follow cam.
+  done from that list (29 nov 2026): flight suggestions + "you're here", fun facts for every
+  city, recent-flights glow, "what's near {city}". **next up: globe design / nicer water**
+  (the faint grid lines are `GRATICULE` in `drawGlobe`; ideas: drop or fade the grid, a lighter
+  shallow-water glow along coasts, subtle ocean texture; state lines only zoomed in, maybe).
 - **anyone with the link can delete flights.** known; ignored for now.
 
 ## open questions
