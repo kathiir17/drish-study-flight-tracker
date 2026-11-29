@@ -16,7 +16,8 @@ The filename must stay `index.html` for Pages to serve it.
 - Tests: `tests/` (Playwright + WebKit, fake database; see tests/README.md). Run
   `tests/behaviour.py` after every change and look at `tests/screenshots.py` output.
   Playwright (Python) + WebKit are installed; no node, no Chrome on this Mac.
-- Drish uses Safari, mainly on Mac and iPad, rarely iPhone, via the link (no home-screen app yet).
+- Drish uses Safari, mainly on Mac and iPad, rarely iPhone, now mostly as the home-screen /
+  dock app (its own cache: it only updates via the "Updates" check or a full quit + reopen).
 
 ## Stack
 - No build step, no framework. `index.html` (structure), `styles.css` (design tokens on

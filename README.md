@@ -17,7 +17,9 @@ pick two cities, press fly, and study for as long as the flight takes.
   instead.
 - **choosing a route:** tap a city on the globe for the departure, tap another for the
   destination, or type them (autocomplete, with arrow keys and enter). the card shows
-  the distance and how long the flight will be before she takes off. 70 cities.
+  the distance and how long the flight will be before she takes off. 179 cities, placed
+  so every one has another within a 1h30 flight (only the far-flung island stepping-stones,
+  like honolulu, fiji and easter island, are further), so she's never stuck anywhere.
 - **flight time:** airborne time only, from a simple speed profile: a 40-second takeoff
   roll ("preparing for takeoff"), a 22-minute climb to 850 km/h, cruise, a 28-minute
   descent and a 40-second touchdown. short hops never reach full cruise speed.
@@ -90,6 +92,9 @@ pick two cities, press fly, and study for as long as the flight takes.
   progress jumping. sped-up flights record the real time spent too.
 - **as an app:** in safari, share → add to home screen (iphone/ipad) or file → add to
   dock (mac) gives it its own icon and full-screen window.
+- **updates itself:** whenever the app opens or comes back to the front it checks for a
+  new version and reloads onto it (a flight in the air carries on). the version running is
+  shown at the bottom of the stats tab.
 
 ### timing and reliability
 
