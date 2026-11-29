@@ -39,6 +39,39 @@ LABELLED = ['United States of America', 'India']
 # India's ISO codes changed in 2023 to match the familiar vehicle codes; Natural Earth has the old ones
 NEW_CODES = {'IN-OR': 'OD', 'IN-CT': 'CG', 'IN-UT': 'UK', 'IN-TG': 'TS'}
 
+def edge_km(lng, lat, rings):   # distance from a point to the nearest edge of the shape
+    k, best = math.cos(math.radians(lat)), 1e9
+    for r in rings:
+        for i in range(len(r) - 1):
+            ax, ay = (r[i][0] - lng) * k, r[i][1] - lat
+            dx, dy = (r[i + 1][0] - r[i][0]) * k, r[i + 1][1] - r[i][1]
+            t = max(0, min(1, -(ax * dx + ay * dy) / ((dx * dx + dy * dy) or 1e-12)))
+            best = min(best, math.hypot(ax + t * dx, ay + t * dy))
+    return best * 111.2
+
+def inside(lng, lat, ring):
+    c = False
+    for i in range(len(ring) - 1):
+        (x1, y1), (x2, y2) = ring[i], ring[i + 1]
+        if (y1 > lat) != (y2 > lat) and lng < (x2 - x1) * (lat - y1) / (y2 - y1) + x1: c = not c
+    return c
+
+def middle(geom):   # the point of the biggest part that's furthest from its edges (a grid search, then finer)
+    polys = [geom['coordinates']] if geom['type'] == 'Polygon' else geom['coordinates']
+    poly = max(polys, key=lambda p: abs(area(p[0])))
+    xs, ys = [p[0] for p in poly[0]], [p[1] for p in poly[0]]
+    best, (x0, x1, y0, y1) = (0, None, None), (min(xs), max(xs), min(ys), max(ys))
+    for _ in range(3):
+        step = max(x1 - x0, y1 - y0) / 24
+        for i in range(25):
+            for j in range(25):
+                x, y = x0 + i * step, y0 + j * step
+                if inside(x, y, poly[0]) and not any(inside(x, y, h) for h in poly[1:]):
+                    d = edge_km(x, y, poly)
+                    if d > best[0]: best = (d, x, y)
+        x0, x1, y0, y1 = best[1] - 2 * step, best[1] + 2 * step, best[2] - 2 * step, best[2] + 2 * step
+    return best
+
 def area_km2(geom):   # outlines minus holes, on an equal-area-ish projection (fine for sizes)
     total = 0
     for poly in ([geom['coordinates']] if geom['type'] == 'Polygon' else geom['coordinates']):
@@ -91,8 +124,17 @@ if kind == 'states':
     for f in json.load(open(sys.argv[3]))['features']:
         p = f['properties']
         if p.get('admin') not in LABELLED: continue
-        iso = p['iso_3166_2']
-        labels.setdefault(p['admin'].lower(), []).append([NEW_CODES.get(iso, iso.split('-')[1]), round(p['longitude'], 2), round(p['latitude'], 2), area_km2(f['geometry'])])
+        iso, g = p['iso_3166_2'], f['geometry']
+        lng, lat = p['longitude'], p['latitude']
+        # Natural Earth's label point, unless it's crowding an edge (andhra pradesh's sat on
+        # the telangana border): then the state's most inside point
+        polys = [g['coordinates']] if g['type'] == 'Polygon' else g['coordinates']
+        here = max(edge_km(lng, lat, pl) for pl in polys if inside(lng, lat, pl[0])) if any(inside(lng, lat, pl[0]) for pl in polys) else 0
+        far, mx, my = middle(g)
+        if here < 0.5 * far:
+            print(f'  {iso}: label moved inside ({here:.0f} km from an edge → {far:.0f} km)')
+            lng, lat = mx, my
+        labels.setdefault(p['admin'].lower(), []).append([NEW_CODES.get(iso, iso.split('-')[1]), round(lng, 2), round(lat, 2), area_km2(g)])
     if sorted(labels) != sorted(c.lower() for c in LABELLED): sys.exit(f'labels missing: {labels.keys()}')
     for ls in labels.values(): ls.sort(key=lambda l: -l[3])   # biggest first: they win when names would overlap
     write('states.json', {'lines': out, 'labels': labels}, sum(len(l) // 2 for ls in out.values() for l in ls))

@@ -493,25 +493,163 @@ function easeLayout(dt) {
 if (window.ResizeObserver) new ResizeObserver(() => relayout(false)).observe(panelEl);
 
 // ── Sky and globe drawing ─────────────────────────────────
-// Stars: fixed random positions that drift a little as the globe turns, with a gentle twinkle.
-const STARS = Array.from({ length: 260 }, () => ({
-  x: Math.random(), y: Math.random(),
-  r: Math.random() < 0.08 ? 1.1 + Math.random() * 0.7 : 0.35 + Math.random() * 0.6,
-  a: 0.25 + Math.random() * 0.65,
-  depth: 0.2 + Math.random() * 0.8,
-  tw: 0.4 + Math.random() * 1.6, ph: Math.random() * Math.PI * 2,
-}));
-function drawStars(t) {
+// The sky, back to front: a painted backdrop (milky way, nebulae, ~900 faint stars), the
+// sun, ~170 live stars that twinkle, and now and then a comet or a shooting star.
+// Stars and backdrop drift a little as the globe turns (the far backdrop least). The sun stays
+// put beside the globe: it's what lights it (see paintGlobe). Comets and shooting stars are
+// off with reduced motion, and the twinkle is still.
+function seeded(seed) {   // the same "random" sky on every open and every resize
+  return () => { seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+}
+// star colours by temperature: mostly blue-white and white, some warm, a few orange
+const STAR_COLOURS = [[0.35, '207,224,255'], [0.70, '244,246,255'], [0.90, '255,241,214'], [1, '255,210,166']];
+function starColour(u) { return STAR_COLOURS.find(c => u <= c[0])[1]; }
+const STARS = (() => {
+  const rnd = seeded(7);
+  return Array.from({ length: 170 }, () => {
+    const m = rnd() ** 7;   // brightness: most faint, a handful bright
+    return { x: rnd(), y: rnd(), r: 0.45 + m * 1.9, a: 0.35 + m * 0.6, bright: m > 0.35, col: starColour(rnd()),
+             depth: 0.4 + rnd() * 0.6, tw: 0.4 + rnd() * 1.6, ph: rnd() * Math.PI * 2 };
+  });
+})();
+
+// The backdrop, painted once per screen size onto its own canvas, tiling seamlessly (anything
+// near an edge is painted again across it) so it can drift and wrap round.
+const skyLayer = document.createElement('canvas');
+let skyKey = '';
+function paintBackdrop() {
+  skyLayer.width = Math.round(W * DPR); skyLayer.height = Math.round(H * DPR);
+  const g = skyLayer.getContext('2d'), rnd = seeded(11);
+  g.setTransform(DPR, 0, 0, DPR, 0, 0);
+  const wrap = (x, y, r, draw) => {   // draw at (x, y) and wherever it pokes over an edge
+    for (const dx of [-W, 0, W]) for (const dy of [-H, 0, H])
+      if (x + dx > -r && x + dx < W + r && y + dy > -r && y + dy < H + r) draw(x + dx, y + dy);
+  };
+  const blob = (x, y, r, rgb, a) => wrap(x, y, r, (bx, by) => {
+    const gr = g.createRadialGradient(bx, by, 0, bx, by, r);
+    gr.addColorStop(0, `rgba(${rgb},${a})`); gr.addColorStop(1, `rgba(${rgb},0)`);
+    g.fillStyle = gr; g.fillRect(bx - r, by - r, r * 2, r * 2);
+  });
+  const D = Math.hypot(W, H);
+  // the milky way: a soft band across the sky, brighter and warmer in its middle, with a
+  // faint dark dust lane, and many more faint stars along it
+  const band = t => [W * (-0.1 + 1.2 * t), H * (0.95 - 0.9 * t) + Math.sin(t * 5) * H * 0.04];
+  for (let i = 0; i < 90; i++) {
+    const t = rnd(), [x, y] = band(t), mid = 1 - Math.abs(t - 0.55) * 1.6;
+    blob(x + (rnd() - 0.5) * D * 0.05, y + (rnd() - 0.5) * D * 0.05, D * (0.05 + rnd() * 0.07),
+         rnd() < 0.3 ? '255,228,200' : '170,190,255', 0.018 + 0.02 * Math.max(0, mid));
+  }
+  for (let i = 0; i < 40; i++) {
+    const t = rnd(), [x, y] = band(t);
+    blob(x + (rnd() - 0.5) * D * 0.02, y + (rnd() - 0.5) * D * 0.02, D * (0.02 + rnd() * 0.03), '3,6,16', 0.10);
+  }
+  // nebulae: a few soft coloured clouds, each a cluster of glows
+  for (const [cx, cy, rgb, size] of [[0.82, 0.18, '150,95,210', 0.16], [0.16, 0.82, '60,170,190', 0.13], [0.9, 0.78, '220,105,150', 0.11]]) {
+    for (let i = 0; i < 14; i++)
+      blob(W * cx + (rnd() - 0.5) * D * size, H * cy + (rnd() - 0.5) * D * size, D * size * (0.25 + rnd() * 0.45), rgb, 0.035 + rnd() * 0.035);
+  }
+  // faint stars: half anywhere, half gathered along the milky way
+  for (let i = 0; i < 900; i++) {
+    let x, y;
+    if (i % 2) { const [bx, by] = band(rnd()); x = bx + (rnd() + rnd() + rnd() - 1.5) * D * 0.06; y = by + (rnd() + rnd() + rnd() - 1.5) * D * 0.06; }
+    else { x = rnd() * W; y = rnd() * H; }
+    x = (x % W + W) % W; y = (y % H + H) % H;
+    g.fillStyle = `rgba(${starColour(rnd())},${(0.12 + rnd() * 0.35).toFixed(2)})`;
+    g.fillRect(x, y, 0.6 + rnd() * 0.5, 0.6 + rnd() * 0.5);
+  }
+}
+
+// The sun: beside the globe, up and to the right, kept on screen and clear of the panel.
+let sun = { x: 0, y: 0 };
+function placeSun() {
+  const pr = panelEl.getBoundingClientRect(), m = 34;
+  for (const deg of [-42, -60, -25, -75, -10, -95]) {   // first spot that fits, nearest to up-right
+    const a = deg * Math.PI / 180, d = baseR * 1.5;
+    const x = clamp(CX + Math.cos(a) * d, m, W - m), y = clamp(CY + Math.sin(a) * d, m, H - m);
+    const clearOfPanel = x < pr.left - m || x > pr.right + m || y < pr.top - m || y > pr.bottom + m;
+    if (clearOfPanel && Math.hypot(x - CX, y - CY) > baseR * 1.25) { sun = { x, y }; return; }
+  }
+  sun = { x: clamp(CX + baseR * 1.1, m, W - m), y: m };
+}
+// The sun: a smooth glow that fades steadily outwards (no bands, which read as rings) round a
+// small bright core, breathing very gently (still with reduced motion).
+function drawSun(t) {
+  const { x, y } = sun;
+  const k = reduceMotion.matches ? 0 : Math.sin(t * 0.0016);   // one slow breath every ~4 s
+  const R0 = 230 * (1 + 0.05 * k), a = 1 + 0.08 * k;
+  let g = ctx.createRadialGradient(x, y, 0, x, y, R0);
+  g.addColorStop(0, `rgba(255,238,205,${(0.55 * a).toFixed(3)})`); g.addColorStop(0.07, `rgba(255,226,175,${(0.32 * a).toFixed(3)})`);
+  g.addColorStop(0.18, `rgba(255,208,145,${(0.15 * a).toFixed(3)})`); g.addColorStop(0.38, `rgba(255,192,125,${(0.055 * a).toFixed(3)})`);
+  g.addColorStop(0.68, `rgba(255,182,112,${(0.015 * a).toFixed(3)})`); g.addColorStop(1, 'rgba(255,180,110,0)');
+  ctx.fillStyle = g; ctx.fillRect(x - R0, y - R0, R0 * 2, R0 * 2);
+  g = ctx.createRadialGradient(x, y, 0, x, y, 14);
+  g.addColorStop(0, 'rgba(255,255,250,1)'); g.addColorStop(0.45, 'rgba(255,248,228,0.95)'); g.addColorStop(0.7, 'rgba(255,232,190,0.35)'); g.addColorStop(1, 'rgba(255,220,170,0)');
+  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, 14, 0, Math.PI * 2); ctx.fill();
+}
+
+// Comets (every 40–90 s, a glowing head and a long tail, 1.6–2.6 s) and shooting stars
+// (every 20–45 s, a quick thin streak). Behind the globe; none with reduced motion.
+const skyStreaks = [];   // comets and shooting stars in flight
+let nextComet = 0, nextShooting = 0;
+function launchStreak(t, comet) {
+  const ang = (comet ? 0.15 + Math.random() * 0.5 : 0.35 + Math.random() * 0.5) * (Math.random() < 0.5 ? 1 : -1) + Math.PI * (Math.random() < 0.5 ? 0 : 1);
+  const len = Math.hypot(W, H) * (comet ? 0.35 + Math.random() * 0.2 : 0.12 + Math.random() * 0.1);
+  const x = W * (0.1 + Math.random() * 0.8), y = H * (0.05 + Math.random() * 0.6);
+  skyStreaks.push({ comet, t0: t, dur: comet ? 1600 + Math.random() * 1000 : 500 + Math.random() * 400,
+                 x, y, dx: Math.cos(ang) * len, dy: Math.sin(ang) * len, tail: comet ? 140 + Math.random() * 90 : 50 + Math.random() * 40 });
+}
+function drawStreaks(t) {
+  if (reduceMotion.matches) { skyStreaks.length = 0; return; }
+  if (!nextComet) { nextComet = t + 15000 + Math.random() * 15000; nextShooting = t + 6000 + Math.random() * 8000; }   // the first ones come soon
+  if (t > nextComet) { launchStreak(t, true); nextComet = t + 40000 + Math.random() * 50000; }
+  if (t > nextShooting) { launchStreak(t, false); nextShooting = t + 20000 + Math.random() * 25000; }
+  for (let i = skyStreaks.length - 1; i >= 0; i--) {
+    const s = skyStreaks[i], k = (t - s.t0) / s.dur;
+    if (k >= 1 || k < 0) { skyStreaks.splice(i, 1); continue; }
+    const e = 1 - (1 - k) * (1 - k);   // eases out as it goes
+    const fade = Math.min(1, k / 0.15, (1 - k) / 0.3);
+    const hx = s.x + s.dx * e, hy = s.y + s.dy * e, L = Math.hypot(s.dx, s.dy);
+    const tx = hx - s.dx / L * s.tail, ty = hy - s.dy / L * s.tail;
+    const g = ctx.createLinearGradient(hx, hy, tx, ty);
+    g.addColorStop(0, `rgba(225,238,255,${(0.75 * fade).toFixed(3)})`); g.addColorStop(1, 'rgba(160,200,255,0)');
+    ctx.strokeStyle = g; ctx.lineCap = 'round'; ctx.lineWidth = s.comet ? 2.2 : 1.1;
+    ctx.beginPath(); ctx.moveTo(hx, hy); ctx.lineTo(tx, ty); ctx.stroke();
+    if (s.comet) {
+      ctx.lineWidth = 6; ctx.strokeStyle = `rgba(160,200,255,${(0.08 * fade).toFixed(3)})`;   // the tail's soft spread
+      ctx.beginPath(); ctx.moveTo(hx, hy); ctx.lineTo(hx - s.dx / L * s.tail * 0.6, hy - s.dy / L * s.tail * 0.6); ctx.stroke();
+      const hg = ctx.createRadialGradient(hx, hy, 0, hx, hy, 9);
+      hg.addColorStop(0, `rgba(240,248,255,${fade.toFixed(3)})`); hg.addColorStop(1, 'rgba(200,225,255,0)');
+      ctx.fillStyle = hg; ctx.beginPath(); ctx.arc(hx, hy, 9, 0, Math.PI * 2); ctx.fill();
+    }
+  }
+}
+
+function drawSky(t) {
+  const key = [W, H, DPR].join();
+  if (key !== skyKey) { skyKey = key; paintBackdrop(); }
+  // the backdrop drifts least (furthest away), wrapping round
+  const ox = ((rotY * 12) % W + W) % W, oy = ((rotX * 8) % H + H) % H;
+  for (const dx of [ox - W, ox]) for (const dy of [oy - H, oy]) ctx.drawImage(skyLayer, dx, dy, W, H);
+  placeSun(); drawSun(t);
   const still = reduceMotion.matches;
   for (const s of STARS) {
     const x = ((s.x * W + rotY * 30 * s.depth) % W + W) % W;
     const y = ((s.y * H + rotX * 20 * s.depth) % H + H) % H;
     const tw = still ? 1 : 0.7 + 0.3 * Math.sin(t * 0.001 * s.tw + s.ph);
     ctx.globalAlpha = s.a * tw;
-    ctx.fillStyle = s.r > 1 ? '#fff6e0' : '#dfe9ff';
+    if (s.bright) {   // the brightest: a soft glow and a tiny four-point sparkle
+      const g = ctx.createRadialGradient(x, y, 0, x, y, s.r * 5);
+      g.addColorStop(0, `rgba(${s.col},0.35)`); g.addColorStop(1, `rgba(${s.col},0)`);
+      ctx.fillStyle = g; ctx.fillRect(x - s.r * 5, y - s.r * 5, s.r * 10, s.r * 10);
+      ctx.strokeStyle = `rgba(${s.col},0.2)`; ctx.lineWidth = 0.5;
+      ctx.beginPath(); ctx.moveTo(x - s.r * 3, y); ctx.lineTo(x + s.r * 3, y); ctx.moveTo(x, y - s.r * 3); ctx.lineTo(x, y + s.r * 3); ctx.stroke();
+    }
+    ctx.fillStyle = `rgb(${s.col})`;
     ctx.beginPath(); ctx.arc(x, y, s.r, 0, Math.PI * 2); ctx.fill();
   }
   ctx.globalAlpha = 1;
+  drawStreaks(t);
 }
 
 let geo = null;
@@ -754,7 +892,7 @@ function drawGlobe() {
   const side = baseR * 2.5;
   const ox = Math.floor((CX - side / 2) * DPR) / DPR, oy = Math.floor((CY - side / 2) * DPR) / DPR;
   const px = Math.ceil(side * DPR) + 2;
-  const key = [rotX, rotY, zoom, CX, CY, baseR, DPR, !!COAST, !!LAKES, !!STATES].join();
+  const key = [rotX, rotY, zoom, CX, CY, baseR, DPR, sun.x, sun.y, !!COAST, !!LAKES, !!STATES].join();
   if (key !== globeKey) {
     globeKey = key;
     if (globeLayer.width !== px) globeLayer.width = globeLayer.height = px;
@@ -772,8 +910,10 @@ function paintGlobe(ctx) {
   g.addColorStop(0, 'rgba(110,170,255,0.28)'); g.addColorStop(0.35, 'rgba(80,140,255,0.10)'); g.addColorStop(1, 'rgba(60,120,255,0)');
   ctx.fillStyle = g; ctx.beginPath(); ctx.arc(CX, CY, baseR * 1.22, 0, Math.PI * 2); ctx.fill();
 
-  // deep ocean, only gently lit from the upper left (a strong shine washes the sea out)
-  g = ctx.createRadialGradient(CX - baseR * 0.35, CY - baseR * 0.4, baseR * 0.05, CX, CY, baseR);
+  // lit from the sun's side (ux, uy = which way the sun is from the globe's centre)
+  const sd = Math.hypot(sun.x - CX, sun.y - CY) || 1, ux = (sun.x - CX) / sd, uy = (sun.y - CY) / sd;
+  // deep ocean, only gently lit (a strong shine washes the sea out)
+  g = ctx.createRadialGradient(CX + ux * baseR * 0.53, CY + uy * baseR * 0.53, baseR * 0.05, CX, CY, baseR);
   g.addColorStop(0, '#11305a'); g.addColorStop(0.6, '#0a1d3d'); g.addColorStop(1, '#050f24');
   ctx.fillStyle = g; ctx.beginPath(); ctx.arc(CX, CY, baseR, 0, Math.PI * 2); ctx.fill();
 
@@ -812,12 +952,18 @@ function paintGlobe(ctx) {
     drawStateLabels(ctx);
     ctx.restore();
   }
-  // shade the edge so it reads as a sphere, plus a soft highlight
-  g = ctx.createRadialGradient(CX - baseR * 0.2, CY - baseR * 0.25, baseR * 0.5, CX, CY, baseR * 1.02);
+  // shade the edge so it reads as a sphere, plus a soft highlight and a faint warm glow on
+  // the edge facing the sun
+  g = ctx.createRadialGradient(CX + ux * baseR * 0.32, CY + uy * baseR * 0.32, baseR * 0.5, CX, CY, baseR * 1.02);
   g.addColorStop(0, 'rgba(2,8,22,0)'); g.addColorStop(0.75, 'rgba(2,8,22,0.25)'); g.addColorStop(1, 'rgba(2,8,22,0.7)');
   ctx.fillStyle = g; ctx.fillRect(CX - baseR, CY - baseR, baseR * 2, baseR * 2);
-  g = ctx.createRadialGradient(CX - baseR * 0.45, CY - baseR * 0.5, 0, CX - baseR * 0.45, CY - baseR * 0.5, baseR * 0.7);
+  const hx = CX + ux * baseR * 0.67, hy = CY + uy * baseR * 0.67;
+  g = ctx.createRadialGradient(hx, hy, 0, hx, hy, baseR * 0.7);
   g.addColorStop(0, 'rgba(200,225,255,0.05)'); g.addColorStop(1, 'rgba(200,225,255,0)');
+  ctx.fillStyle = g; ctx.fillRect(CX - baseR, CY - baseR, baseR * 2, baseR * 2);
+  const rx = CX + ux * baseR, ry = CY + uy * baseR;
+  g = ctx.createRadialGradient(rx, ry, 0, rx, ry, baseR * 0.55);
+  g.addColorStop(0, 'rgba(255,214,160,0.10)'); g.addColorStop(1, 'rgba(255,214,160,0)');
   ctx.fillStyle = g; ctx.fillRect(CX - baseR, CY - baseR, baseR * 2, baseR * 2);
   ctx.restore();
 
@@ -3315,7 +3461,7 @@ function loop(t) {
   easeLayout(frameDt);
   updateCamera(frameDt);
   ctx.clearRect(0, 0, W, H);
-  drawStars(t || 0);
+  drawSky(t || 0);
   drawGlobe();
   const now = Date.now();
   if (activeView === 'map') drawMap();

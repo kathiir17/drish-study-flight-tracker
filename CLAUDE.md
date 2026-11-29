@@ -56,7 +56,9 @@ The filename must stay `index.html` for Pages to serve it.
   db.js `settle()` gives writes 3 s, `loadFlights` falls back to the device copy after 4 s.
 
 ## How the app behaves
-- UI: full-screen globe + star field, with an Apple Maps-style floating sidebar panel
+- UI: full-screen globe + sky (app.js `drawSky`: tiling backdrop `skyLayer` painted once per
+  size, live `STARS`, a sun placed by `placeSun()` that the globe's lighting follows, comets /
+  shooting stars `skyStreaks`, off with reduced motion), with an Apple Maps-style floating sidebar panel
   (`#panel`): tabs (fly, passes, map, stats) across its top, content below, sized to its
   content. ≥700px wide it sits top-left and the globe centres in the space to its right;
   narrower it docks at the bottom and the globe sits above. app.js measures the panel

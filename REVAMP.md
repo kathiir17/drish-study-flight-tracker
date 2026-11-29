@@ -167,8 +167,10 @@ split into 4a (map) and 4b (stats), pushed separately.
   big lakes (16, geo/lakes.json from tools/make_geo.py; coloured like the seas; toronto and
   chicago moved ~7 km inland so their dots stay on land), state lines zoomed in (7 big
   countries, each from its own zoom: russia last; us + india get faint 2-letter codes; country
-  borders gain a soft lavender band zoomed in so they read apart from states). next: sky
-  (star brightness/colour, milky way, nebulae, a sun, occasional comet).
+  borders gain a soft lavender band zoomed in so they read apart from states), sky (painted
+  backdrop: milky way, 3 nebulae, faint stars; 170 live stars by brightness/colour; a softly
+  breathing sun beside the globe that also lights it; a comet every 40–90 s and a shooting star
+  every 20–45 s, none with reduced motion). **globe design done** (29 nov 2026).
 - **anyone with the link can delete flights.** known; ignored for now.
 
 ## open questions

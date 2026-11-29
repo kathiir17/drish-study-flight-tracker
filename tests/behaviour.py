@@ -191,6 +191,23 @@ with sync_playwright() as p:
     ok({"UP", "MP", "BR"} <= set(codes["in4"]) and "DL" not in codes["in4"], f"indian states get codes too {codes['in4']}")
     ok("OD" in codes["in3"] + codes["in4"] and "OR" not in codes["in3"] + codes["in4"], "india's codes are the 2023 ones (odisha = OD)")
     ok(not codes["clash"], f"no state code sits on a city's dot or name {codes['clash']}")
+    # each code sits inside its state, not on a border (andhra pradesh's once sat on telangana's)
+    crowded = page.evaluate("""(() => {
+      const segKm = (P, A, B) => {   // P to the chord A→B, in km (close enough at these sizes)
+        const d = [B[0]-A[0], B[1]-A[1], B[2]-A[2]], w = [P[0]-A[0], P[1]-A[1], P[2]-A[2]];
+        const t = Math.max(0, Math.min(1, (w[0]*d[0] + w[1]*d[1] + w[2]*d[2]) / (d[0]*d[0] + d[1]*d[1] + d[2]*d[2] || 1)));
+        return Math.hypot(w[0] - t*d[0], w[1] - t*d[1], w[2] - t*d[2]) * 6371; };
+      const lines = STATES.flatMap(s => s.lines), out = [];
+      for (const c of STATE_LABELS) for (const st of c.list) {
+        if (st.km < 150) continue;   // small states: never labelled until well zoomed in, and tight anyway
+        let best = Infinity;
+        for (const a of lines) for (let i = 0; i + 5 < a.length; i += 3)
+          best = Math.min(best, segKm(st.p, [a[i], a[i+1], a[i+2]], [a[i+3], a[i+4], a[i+5]]));
+        if (best < 20) out.push(`${st.code} ${best.toFixed(0)} km`);
+      }
+      return out;
+    })()""")
+    ok(not crowded, f"every state's code sits inside it, at least 20 km from a state line {crowded}")
     ok(page.evaluate("LAKES.length") >= 16, f"the big lakes load ({page.evaluate('LAKES.length')} shapes)")
     # every city stays on dry land beside the lakes: not inside one, and its dot (about 6 km
     # across fully zoomed in) clear of the shore. Moving a city a few km inland is the fix.
@@ -1034,6 +1051,43 @@ with sync_playwright() as p:
     ok(matches(), "rotating to portrait resizes the drawing")
     page.evaluate("document.dispatchEvent(new Event('visibilitychange'))"); page.wait_for_timeout(400)
     ok(matches(), "coming back to the app keeps it right")
+    ok(page.evaluate("skyLayer.width === canvas.width && skyLayer.height === canvas.height"), "the sky's backdrop is repainted for the new size")
+    ok(not errs, "no console errors: " + str(errs))
+    ctx.close()
+
+    print("sky: sun, comets and shooting stars")
+    for name, opts in {"mac": dict(viewport={"width": 1440, "height": 900}),
+                       "ipad": dict(viewport={"width": 1180, "height": 820}, is_mobile=True, has_touch=True),
+                       "ipad portrait": dict(viewport={"width": 820, "height": 1180}, is_mobile=True, has_touch=True),
+                       "iphone": dict(viewport={"width": 393, "height": 852}, is_mobile=True, has_touch=True)}.items():
+        ctx, page, errs = new_page(b, **opts)
+        page.goto(BASE); page.wait_for_timeout(1200)
+        sun = page.evaluate("""(() => { const p = panelEl.getBoundingClientRect(), m = 20;
+          return { onScreen: sun.x > 0 && sun.x < W && sun.y > 0 && sun.y < H,
+                   offGlobe: Math.hypot(sun.x - CX, sun.y - CY) > baseR * 1.2,
+                   offPanel: sun.x < p.left - m || sun.x > p.right + m || sun.y < p.top - m || sun.y > p.bottom + m }; })()""")
+        ok(all(sun.values()), f"{name}: the sun is on screen, beside the globe and clear of the panel {sun}")
+        ok(not errs, f"{name}: no console errors: " + str(errs))
+        ctx.close()
+    ctx, page, errs = new_page(b, viewport={"width": 1440, "height": 900})
+    page.goto(BASE); page.wait_for_timeout(1000)
+    first = page.evaluate("[nextComet - performance.now(), nextShooting - performance.now()]")
+    ok(0 < first[0] <= 30000 and 0 < first[1] <= 14000, f"the first comet and shooting star come soon after opening ({first[0]/1000:.0f} s, {first[1]/1000:.0f} s)")
+    life = page.evaluate("""(async () => {
+      const wait = ms => new Promise(r => setTimeout(r, ms));
+      skyStreaks.length = 0; launchStreak(performance.now(), true); launchStreak(performance.now(), false);
+      const started = skyStreaks.length; await wait(1200); const mid = skyStreaks.length; await wait(1800);
+      return [started, mid, skyStreaks.length];
+    })()""")
+    ok(life == [2, 1, 0], f"a comet and a shooting star cross and are gone in a few seconds {life}")
+    ok(not errs, "no console errors: " + str(errs))
+    ctx.close()
+    ctx, page, errs = new_page(b, viewport={"width": 1440, "height": 900}, reduced_motion="reduce")
+    page.goto(BASE); page.wait_for_timeout(800)
+    calm = page.evaluate("""(async () => {
+      launchStreak(performance.now(), true); nextComet = nextShooting = 1;   // overdue
+      await new Promise(r => setTimeout(r, 300)); return skyStreaks.length; })()""")
+    ok(calm == 0, f"reduced motion: no comets or shooting stars ({calm})")
     ok(not errs, "no console errors: " + str(errs))
     ctx.close()
     b.close()
