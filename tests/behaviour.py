@@ -156,6 +156,26 @@ with sync_playwright() as p:
       return worst;
     })()""")
     ok(worst < 0.01, f"unproject is the exact inverse of project (worst {worst:.5f}px)")
+    # land is land and sea is sea from every angle: shapes reaching round the planet must be
+    # cut at the horizon properly, or big ones (russia, a merged eurasia) fill the sea instead
+    page.wait_for_function("COAST !== null", timeout=10000)
+    bad = page.evaluate("""(() => {
+      const land = [[62,95],[60,60],[65,130],[60,-105],[23,10],[-80,0],[-80,120],[48,68],[-35,-65],[35,105],[55.7,37.6],[47,100],[5,22],[-25,134],[40,-100],[-10,-55],[75,-40]];
+      const sea = [[0,-150],[-30,-15],[-30,80],[30,-40],[20,160]];
+      const bad = [];
+      const pix = (lat, lng) => { const p = projectLL(lat, lng);
+        if (!p.vis || Math.hypot(p.sx - CX, p.sy - CY) > 0.75 * baseR) return null;   // the rim is shaded dark
+        return ctx.getImageData(Math.round(p.sx * DPR), Math.round(p.sy * DPR), 1, 1).data; };
+      for (let i = 0; i < 600; i++) {
+        rotY = Math.random() * 6.283; rotX = (Math.random() * 2 - 1) * 1.4; setZoom(1 + Math.random() * Math.random() * 3);
+        ctx.clearRect(0, 0, W, H); drawGlobe();
+        for (const [la, lo] of land) { const d = pix(la, lo); if (d && !(d[1] > d[2])) bad.push(['land', la, lo, rotX, rotY, zoom]); }
+        for (const [la, lo] of sea) { const d = pix(la, lo); if (d && !(d[2] > d[1])) bad.push(['sea', la, lo, rotX, rotY, zoom]); }
+      }
+      rotX = 0.3; rotY = 0; setZoom(1);
+      return bad;
+    })()""")
+    ok(not bad, f"land and sea look right from 600 random views ({len(bad)} wrong: {bad[:3]})")
 
     print("mac: grabbing, zooming to the cursor, facing routes")
     page.evaluate("rotX = 0.3; rotY = 0; setZoom(1); cam.tZoom = 1; cam.auto = null")

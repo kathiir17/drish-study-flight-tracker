@@ -515,18 +515,18 @@ function drawStars(t) {
 }
 
 let geo = null;
-let LAND = null;   // every country outline as 3d points [x,y,z, x,y,z, …], worked out once
-function landRings(features) {
-  const rings = [];
-  for (const f of features) {
-    const polys = f.geometry.type === 'Polygon' ? [f.geometry.coordinates] : f.geometry.coordinates;
-    for (const poly of polys) for (const ring of poly) {
-      const a = new Float64Array(ring.length * 3);
-      ring.forEach(([lng, lat], i) => { const v = ll2xyz(lat, lng); a[i*3] = v[0]; a[i*3+1] = v[1]; a[i*3+2] = v[2]; });
-      rings.push(a);
-    }
-  }
-  return rings;
+// Shapes as 3d points [x,y,z, x,y,z, …], worked out once when the atlas loads:
+//   COAST   = the land (countries merged) as polygons, each a list of rings (outline, holes)
+//   BORDERS = the lines between countries only (no coastline), drawn on top
+let COAST = null, BORDERS = null;
+function toXyz(line) {
+  const a = new Float64Array(line.length * 3);
+  line.forEach(([lng, lat], i) => { const v = ll2xyz(lat, lng); a[i*3] = v[0]; a[i*3+1] = v[1]; a[i*3+2] = v[2]; });
+  return a;
+}
+function polygons(geom) {   // GeoJSON repeats a ring's first point at its end: drop it
+  const polys = geom.type === 'Polygon' ? [geom.coordinates] : geom.coordinates;
+  return polys.map(rings => rings.map(r => toXyz(r.slice(0, -1))));
 }
 // Country shapes from the CDN, pinned to exact versions with integrity hashes: the
 // browser refuses the file if its contents ever differ from what we checked. Upgrading
@@ -540,7 +540,13 @@ function landRings(features) {
     fetch('https://cdn.jsdelivr.net/npm/world-atlas@2.0.2/countries-110m.json',
           { integrity: 'sha384-yOCJ+8ShBm8UDqtAVtAvxTDDf4gXo5edxl/YG0FmVC5OTmqVLl7utuVGBDEeZWHf' })
       .then(r => r.json())
-      .then(t => { geo = topojson.feature(t, t.objects.countries).features; LAND = landRings(geo); makePassMap(geo); })
+      .then(t => {
+        const countries = t.objects.countries;
+        geo = topojson.feature(t, countries).features;
+        COAST = polygons(topojson.merge(t, countries.geometries));
+        BORDERS = topojson.mesh(t, countries, (a, b) => a !== b).coordinates.map(toXyz);
+        makePassMap(geo);
+      })
       .catch(e => console.error('country shapes failed to load', e));
   };
   document.head.appendChild(s);
@@ -555,68 +561,177 @@ function strokePath(points) {
     pen ? ctx.lineTo(p.sx, p.sy) : ctx.moveTo(p.sx, p.sy); pen = true;
   }
 }
-const GRATICULE = (() => {
-  const lines = [];
-  for (let lat = -60; lat <= 60; lat += 30) lines.push(Array.from({ length: 97 }, (_, i) => ll2xyz(lat, -180 + i * 3.75)));
-  for (let lng = -180; lng < 180; lng += 30) lines.push(Array.from({ length: 49 }, (_, i) => ll2xyz(-90 + i * 3.75, lng)));
-  return lines;
-})();
+// Shapes → screen paths, with project() written out inline because it runs for ~10,000
+// points whenever the view moves. GOTCHA: a shape reaching round to the far side of the
+// planet has to be cut exactly at the horizon and closed along the globe's edge; anything
+// cruder (e.g. pushing hidden points to the edge) makes big shapes like Russia or a merged
+// Eurasia sometimes fill the sea instead of the land. tests/behaviour.py checks land and sea
+// colours from hundreds of random views.
+//   landPaths(COAST) → { fill, edge }: the visible land, and its visible coastline
+//   linePaths(BORDERS) → the visible parts of open lines
+let rotBuf = new Float64Array(3000);
+function rotateRing(a, cY, sY, cX, sX) {   // → rotBuf as [x, y, z] in view space; any visible?
+  const n = a.length / 3;
+  if (rotBuf.length < n * 3) rotBuf = new Float64Array(n * 3);
+  let any = false;
+  for (let i = 0; i < n; i++) {
+    const x = a[i*3], y = a[i*3+1], z = a[i*3+2];
+    const x1 = x * cY + z * sY, z1 = -x * sY + z * cY;
+    const y2 = y * cX - z1 * sX, z2 = y * sX + z1 * cX;
+    rotBuf[i*3] = x1; rotBuf[i*3+1] = y2; rotBuf[i*3+2] = z2;
+    if (z2 > 0) any = true;
+  }
+  return any;
+}
+// where the segment from hidden point i to visible point j (or back) crosses the horizon,
+// as a screen point on the globe's rim plus its angle round the centre
+function horizonPoint(i, j) {
+  const zi = rotBuf[i*3+2], zj = rotBuf[j*3+2], t = zi / (zi - zj);
+  let x = rotBuf[i*3] + t * (rotBuf[j*3] - rotBuf[i*3]), y = rotBuf[i*3+1] + t * (rotBuf[j*3+1] - rotBuf[i*3+1]);
+  const d = Math.hypot(x, y) || 1; x /= d; y /= d;
+  return { sx: CX + x * R, sy: CY - y * R, ang: Math.atan2(-y, x) };
+}
+function landPaths(polys) {
+  const cY = Math.cos(rotY), sY = Math.sin(rotY), cX = Math.cos(rotX), sX = Math.sin(rotX);
+  const fill = new Path2D(), edge = new Path2D();
+  const TAU = Math.PI * 2;
+  for (const rings of polys) {
+    const chains = [];   // the visible stretches of this polygon's rings: { pts: [sx, sy, …], inn, out }
+    for (const a of rings) {
+      if (!rotateRing(a, cY, sY, cX, sX)) continue;   // entirely on the far side
+      const n = a.length / 3;
+      let k = -1;
+      for (let i = 0; i < n; i++) if (rotBuf[i*3+2] <= 0) { k = i; break; }
+      if (k < 0) {   // all on the near side: draw it whole
+        for (let i = 0; i < n; i++) {
+          const sx = CX + rotBuf[i*3] * R, sy = CY - rotBuf[i*3+1] * R;
+          i ? (fill.lineTo(sx, sy), edge.lineTo(sx, sy)) : (fill.moveTo(sx, sy), edge.moveTo(sx, sy));
+        }
+        fill.closePath(); edge.closePath();
+        continue;
+      }
+      // walk once round from a hidden point, collecting each visible stretch
+      let cur = null;
+      for (let s = 1; s <= n; s++) {
+        const i = (k + s) % n, prev = (k + s - 1) % n;
+        const vis = rotBuf[i*3+2] > 0;
+        if (vis && !cur) { const h = horizonPoint(prev, i); cur = { pts: [h.sx, h.sy], inn: h.ang }; }
+        if (vis) cur.pts.push(CX + rotBuf[i*3] * R, CY - rotBuf[i*3+1] * R);
+        if (!vis && cur) { const h = horizonPoint(i, prev); cur.pts.push(h.sx, h.sy); cur.out = h.ang; chains.push(cur); cur = null; }
+      }
+    }
+    for (const c of chains) {   // the coastline: just the visible stretches
+      edge.moveTo(c.pts[0], c.pts[1]);
+      for (let i = 2; i < c.pts.length; i += 2) edge.lineTo(c.pts[i], c.pts[i+1]);
+    }
+    // The fill: each stretch, then along the rim (always the same way round, which keeps
+    // the land on the inside) to the next stretch that starts there, until back at the first.
+    const used = new Array(chains.length).fill(false);
+    for (let c0 = 0; c0 < chains.length; c0++) {
+      if (used[c0]) continue;
+      let c = c0, first = true;
+      while (true) {
+        used[c] = true;
+        const ch = chains[c];
+        first ? fill.moveTo(ch.pts[0], ch.pts[1]) : fill.lineTo(ch.pts[0], ch.pts[1]);
+        first = false;
+        for (let i = 2; i < ch.pts.length; i += 2) fill.lineTo(ch.pts[i], ch.pts[i+1]);
+        let best = -1, bestD = Infinity;
+        for (let j = 0; j < chains.length; j++) {
+          if (used[j] && j !== c0) continue;
+          const d = ((chains[j].inn - ch.out) % TAU + TAU) % TAU;   // going clockwise on screen
+          if (d < bestD) { bestD = d; best = j; }
+        }
+        if (best < 0) break;
+        fill.arc(CX, CY, R, ch.out, ch.out + bestD, false);
+        if (best === c0) break;
+        c = best;
+      }
+      fill.closePath();
+    }
+  }
+  return { fill, edge };
+}
+function linePaths(lines) {
+  const cY = Math.cos(rotY), sY = Math.sin(rotY), cX = Math.cos(rotX), sX = Math.sin(rotX);
+  const path = new Path2D();
+  for (const a of lines) {
+    if (!rotateRing(a, cY, sY, cX, sX)) continue;
+    let pen = false;
+    for (let i = 0; i < a.length / 3; i++) {
+      if (rotBuf[i*3+2] <= 0) { pen = false; continue; }
+      const sx = CX + rotBuf[i*3] * R, sy = CY - rotBuf[i*3+1] * R;
+      pen ? path.lineTo(sx, sy) : path.moveTo(sx, sy); pen = true;
+    }
+  }
+  return path;
+}
 
+// Shallow water along the coasts: the coastline stroked 12 times, widest first, each pass
+// a solid colour a step lighter (deep blue → shallow teal); the land then covers the inner
+// half. They're drawn with 'lighten', so each spot takes the lightest band that reaches it
+// rather than adding them up: the colour depends only on the distance to the NEAREST shore,
+// so a narrow sea (hudson bay, the baltic) is no brighter than any other coastal water.
+// Widths are a share of the globe's size, so the band is the same width on the Earth however
+// far she zooms (up to a cap, so it never turns into a wall of light).
+// The widest band starts at the ocean's darkest colour (its rim), so a band never shows an edge.
+const SHALLOWS = Array.from({ length: 12 }, (_, i) => {
+  const t = ((i + 1) / 12) ** 1.1, deep = [5, 15, 36], shore = [30, 74, 110];
+  return [0.09 * (1 - i / 12) ** 1.6 + 0.004, `rgb(${deep.map((d, j) => Math.round(d + (shore[j] - d) * t))})`];
+});
+
+// The globe (ocean, land, shading) is painted onto its own small canvas and only repainted
+// when the view changes: while she's planning or the camera is resting mid-flight, every
+// frame just copies the finished picture. `ctx` inside paintGlobe is that canvas.
+const globeLayer = document.createElement('canvas'), globeCtx = globeLayer.getContext('2d');
+let globeKey = '', globeBox = null;
 function drawGlobe() {
+  const side = baseR * 2.5;
+  const ox = Math.floor((CX - side / 2) * DPR) / DPR, oy = Math.floor((CY - side / 2) * DPR) / DPR;
+  const px = Math.ceil(side * DPR) + 2;
+  const key = [rotX, rotY, zoom, CX, CY, baseR, DPR, !!COAST].join();
+  if (key !== globeKey) {
+    globeKey = key;
+    if (globeLayer.width !== px) globeLayer.width = globeLayer.height = px;
+    globeCtx.setTransform(DPR, 0, 0, DPR, -ox * DPR, -oy * DPR);
+    globeCtx.clearRect(ox, oy, px / DPR, px / DPR);
+    paintGlobe(globeCtx);
+    globeBox = [ox, oy, px / DPR];
+  }
+  const [bx, by, bs] = globeBox;
+  ctx.drawImage(globeLayer, bx, by, bs, bs);
+}
+function paintGlobe(ctx) {
   // atmosphere glow
   let g = ctx.createRadialGradient(CX, CY, baseR * 0.92, CX, CY, baseR * 1.22);
   g.addColorStop(0, 'rgba(110,170,255,0.28)'); g.addColorStop(0.35, 'rgba(80,140,255,0.10)'); g.addColorStop(1, 'rgba(60,120,255,0)');
   ctx.fillStyle = g; ctx.beginPath(); ctx.arc(CX, CY, baseR * 1.22, 0, Math.PI * 2); ctx.fill();
 
-  // ocean, lit from the upper left
+  // deep ocean, only gently lit from the upper left (a strong shine washes the sea out)
   g = ctx.createRadialGradient(CX - baseR * 0.35, CY - baseR * 0.4, baseR * 0.05, CX, CY, baseR);
-  g.addColorStop(0, '#1d4677'); g.addColorStop(0.6, '#0e2850'); g.addColorStop(1, '#071731');
+  g.addColorStop(0, '#11305a'); g.addColorStop(0.6, '#0a1d3d'); g.addColorStop(1, '#050f24');
   ctx.fillStyle = g; ctx.beginPath(); ctx.arc(CX, CY, baseR, 0, Math.PI * 2); ctx.fill();
 
   ctx.save();
   ctx.beginPath(); ctx.arc(CX, CY, baseR, 0, Math.PI * 2); ctx.clip();
 
-  ctx.strokeStyle = 'rgba(150,190,255,0.07)'; ctx.lineWidth = 0.7;
-  for (const line of GRATICULE) { strokePath(line); ctx.stroke(); }
-
-  if (LAND) {
-    // Countries are drawn by their near-side points (z > 0) and the canvas clip trims them
-    // to the globe's circle, so zooming in works. Points on the far side of the planet are
-    // pushed to the true horizon, so a country crossing it hugs the edge instead of being
-    // cut off with a straight line. Borders: near side only. The rotation maths is
-    // project() written out inline, because it runs for ~10,000 points every frame.
-    const cY = Math.cos(rotY), sY = Math.sin(rotY), cX = Math.cos(rotX), sX = Math.sin(rotX);
-    const fill = new Path2D(), border = new Path2D();
-    for (const a of LAND) {
-      const n = a.length / 3;
-      let any = false;
-      for (let i = 0; i < n && !any; i++) {
-        const x = a[i*3], y = a[i*3+1], z = a[i*3+2];
-        if (y * sX + (-x * sY + z * cY) * cX > 0) any = true;
-      }
-      if (!any) continue;                      // entirely on the far side
-      let pen = false;
-      for (let i = 0; i < n; i++) {
-        const x = a[i*3], y = a[i*3+1], z = a[i*3+2];
-        const x1 = x * cY + z * sY, z1 = -x * sY + z * cY;
-        const y2 = y * cX - z1 * sX, z2 = y * sX + z1 * cX;
-        let px = x1, py = y2;
-        if (z2 <= 0) { const d = Math.hypot(x1, y2) || 1; px = x1 / d; py = y2 / d; }
-        const sx = CX + px * R, sy = CY - py * R;
-        i ? fill.lineTo(sx, sy) : fill.moveTo(sx, sy);
-        if (z2 > 0) { pen ? border.lineTo(sx, sy) : border.moveTo(sx, sy); pen = true; } else pen = false;
-      }
-      fill.closePath();
-    }
-    ctx.fillStyle = '#28524b'; ctx.fill(fill);
-    ctx.strokeStyle = 'rgba(150,215,190,0.28)'; ctx.lineWidth = 0.6; ctx.lineJoin = 'round'; ctx.stroke(border);
+  if (COAST) {
+    const land = landPaths(COAST);
+    ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+    const k = Math.min(R, baseR * 2.5);
+    ctx.globalCompositeOperation = 'lighten';
+    for (const [w, col] of SHALLOWS) { ctx.strokeStyle = col; ctx.lineWidth = w * k; ctx.stroke(land.edge); }
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.fillStyle = '#28524b'; ctx.fill(land.fill);
+    ctx.strokeStyle = 'rgba(150,215,190,0.30)'; ctx.lineWidth = 0.7; ctx.stroke(land.edge);
+    ctx.strokeStyle = 'rgba(150,215,190,0.20)'; ctx.lineWidth = 0.6; ctx.stroke(linePaths(BORDERS));
   }
   // shade the edge so it reads as a sphere, plus a soft highlight
   g = ctx.createRadialGradient(CX - baseR * 0.2, CY - baseR * 0.25, baseR * 0.5, CX, CY, baseR * 1.02);
   g.addColorStop(0, 'rgba(2,8,22,0)'); g.addColorStop(0.75, 'rgba(2,8,22,0.25)'); g.addColorStop(1, 'rgba(2,8,22,0.7)');
   ctx.fillStyle = g; ctx.fillRect(CX - baseR, CY - baseR, baseR * 2, baseR * 2);
   g = ctx.createRadialGradient(CX - baseR * 0.45, CY - baseR * 0.5, 0, CX - baseR * 0.45, CY - baseR * 0.5, baseR * 0.7);
-  g.addColorStop(0, 'rgba(200,225,255,0.10)'); g.addColorStop(1, 'rgba(200,225,255,0)');
+  g.addColorStop(0, 'rgba(200,225,255,0.05)'); g.addColorStop(1, 'rgba(200,225,255,0)');
   ctx.fillStyle = g; ctx.fillRect(CX - baseR, CY - baseR, baseR * 2, baseR * 2);
   ctx.restore();
 

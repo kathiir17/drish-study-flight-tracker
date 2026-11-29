@@ -153,8 +153,12 @@ The filename must stay `index.html` for Pages to serve it.
 - Zoom keeps the globe's circle fixed (`baseR`) and magnifies inside it (`R = baseR × zoom`,
   zoom 1–4). `project().vis` = near side AND inside the circle; drawGlobe clips to `baseR`.
   The panel slims (332 → 296px) in flight via `body.in-flight`.
-- Country fills push far-side points to the globe's edge (so shapes crossing the edge hug
-  it); borders are drawn on the near side only.
+- Land (countries merged, `COAST`) is cut exactly at the horizon and closed along the rim
+  (`landPaths`). Never go back to pushing far-side points to the edge: big shapes then fill
+  the sea instead (tests/behaviour.py checks land/sea colours from 600 random views).
+  Borders (`BORDERS`, between countries only) are near side only. Shallow water = the
+  coastline stroked in solid steps with 'lighten' (`SHALLOWS`), so overlaps never add up.
+  The globe is painted to its own canvas (`globeLayer`) and only repainted when the view changes.
 
 ## Known limitations
 - The globe needs jsdelivr, so the page doesn't fully work offline (data is safe).

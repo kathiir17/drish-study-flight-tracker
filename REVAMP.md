@@ -161,9 +161,12 @@ split into 4a (map) and 4b (stats), pushed separately.
 - **later ideas (nov 2026 list):** changing module mid-flight (optional `segments` field,
   rules change), nicer water + state lines (zoomed-in only; no roads), plane-down follow cam.
   done from that list (29 nov 2026): flight suggestions + "you're here", fun facts for every
-  city, recent-flights glow, "what's near {city}". **next up: globe design / nicer water**
-  (the faint grid lines are `GRATICULE` in `drawGlobe`; ideas: drop or fade the grid, a lighter
-  shallow-water glow along coasts, subtle ocean texture; state lines only zoomed in, maybe).
+  city, recent-flights glow, "what's near {city}". **in progress: globe design** (29 nov 2026).
+  done: grid lines gone, deeper ocean, shallow water along coasts (distance to the nearest
+  shore, so enclosed seas aren't brighter), exact horizon clipping (fixed land/sea flipping).
+  next: big lakes (great lakes etc., coloured like the seas; cities beside them must stay on
+  land), state lines when zoomed in (us, india, …; no roads), sky (star brightness/colour,
+  milky way, nebulae, a sun, occasional comet).
 - **anyone with the link can delete flights.** known; ignored for now.
 
 ## open questions
