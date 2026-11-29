@@ -4,7 +4,7 @@ one fact per city, in the app's city order. **edit any wording right in this fil
 
 every fact was checked with a web search, mostly on the city's own wikipedia page (sometimes guinness, official or museum pages). nothing grim, legends are labelled as legends, and no numbers that go out of date quickly.
 
-**156 high confidence, 23 medium.** the medium ones are listed first so you can look at them closely.
+**155 high confidence, 22 medium, 2 personal (mumbai and jaffna).** the medium ones are listed first so you can look at them closely.
 
 ## the ones to look at (medium confidence)
 
@@ -15,7 +15,6 @@ every fact was checked with a web search, mostly on the city's own wikipedia pag
 | tehran | tehran's grand bazaar is a maze of more than 10 km of corridors, with mosques and banks tucked inside | wikipedia wording is ambiguous on whether 10 km is the total; kept it as "more than 10 km" |
 | amsterdam | many canal houses lean forward on purpose, so furniture hoisted up by the hook on top doesn't bump the windows | from expatica (a respected expat site), not wikipedia; the lean is partly intentional, partly settling |
 | madrid | guinness lists madrid's botín, said to date from 1725, as the oldest restaurant in the world | guinness says 1725; wikipedia calls the 1725 date a legend (maybe 1865). worded as "said to date from" |
-| jaffna | the jaffna peninsula has millions of palmyra palms, whose sweet sap is boiled down into palm sugar | couldn't verify the famous jaffna mangoes, so used the (well-sourced) palmyra palms instead |
 | porto alegre | porto alegre means "joyful port", and it's also nicknamed "smile city" | "joyful" vs "happy" port is a translation choice; nickname "smile city" is sourced |
 | da nang | da nang's dragon bridge is shaped like a dragon, and on weekend nights it breathes real fire and water | the fire-and-water show is sourced, but the weekend schedule could change |
 | kisangani | just upriver of kisangani, the congo tumbles over boyoma falls, often called the biggest waterfall by volume | "biggest waterfall by volume" is commonly claimed but disputed; worded as "often called" |
@@ -47,7 +46,7 @@ every fact was checked with a web search, mostly on the city's own wikipedia pag
 | 7 | singapore | singapore names new orchids after famous visitors: there's one for nelson mandela and one for shah rukh khan | 108 | nature | [link](https://biblioasia.nlb.gov.sg/vol-18/issue-1/apr-to-jun-2022/singapore-orchid-diplomacy/) | high |
 | 8 | são paulo | home to the biggest japanese community outside japan, centred on the lantern-lit liberdade district | 99 | people | [link](https://en.wikipedia.org/wiki/Japanese_Brazilians) | high |
 | 9 | cairo | al-azhar, founded around 970, is one of the oldest universities in the world that's still teaching | 98 | history | [link](https://en.wikipedia.org/wiki/Al-Azhar_University) | high |
-| 10 | mumbai | about 5,000 dabbawalas deliver around 200,000 home-cooked lunches a day, and almost never get one wrong | 103 | food | [link](https://en.wikipedia.org/wiki/Dabbawala) | high |
+| 10 | mumbai | home to the world's biggest paj | 31 | personal | personal joke, no source | n/a |
 | 11 | los angeles | it's named after the virgin mary, "our lady, queen of the angels", rather than after angels themselves | 102 | names | [link](https://en.wikipedia.org/wiki/Pueblo_de_Los_%C3%81ngeles) | high |
 | 12 | nairobi | nairobi has a national park inside the city, so you can spot giraffes with skyscrapers behind them | 98 | animals | [link](https://en.wikipedia.org/wiki/Nairobi_National_Park) | high |
 | 13 | moscow | some metro stations have chandeliers and marble halls: they were built as "palaces for the people" | 98 | quirky | [link](https://en.wikipedia.org/wiki/Moscow_Metro) | high |
@@ -107,7 +106,7 @@ every fact was checked with a web search, mostly on the city's own wikipedia pag
 | 67 | ulaanbaatar | ulaanbaatar is the coldest capital city in the world, with winter nights below −30°c | 84 | nature | [link](https://en.wikipedia.org/wiki/Ulaanbaatar) | high |
 | 68 | krasnoyarsk | krasnoyarsk's big bridge over the yenisei river is pictured on russia's 10-rouble banknote | 90 | quirky | [link](https://en.wikipedia.org/wiki/Russian_ten-ruble_banknote) | high |
 | 69 | perth | a dutch explorer mistook the quokkas near perth for giant rats, so he named the island "rats' nest": rottnest | 109 | animals | [link](https://en.wikipedia.org/wiki/Rottnest_Island) | high |
-| 70 | jaffna | the jaffna peninsula has millions of palmyra palms, whose sweet sap is boiled down into palm sugar | 98 | food | [link](https://en.wikipedia.org/wiki/Jaffna_peninsula) | medium |
+| 70 | jaffna | home to the world's 2nd biggest paj | 35 | personal | personal joke, no source | n/a |
 | 71 | bordeaux | bordeaux's "water mirror" is a huge granite square under just 2 cm of water, made for reflections and splashing | 111 | quirky | [link](https://en.wikipedia.org/wiki/Miroir_d'eau) | high |
 | 72 | cusco | inca walls here fit so snugly without mortar that, it's said, you can't slide a knife blade between the stones | 110 | history | [link](https://en.wikipedia.org/wiki/Inca_architecture) | high |
 | 73 | jaipur | jaipur was painted pink to welcome a visiting prince in 1876, and the old city is still kept pink by law | 104 | customs | [link](https://en.wikipedia.org/wiki/Jaipur) | high |

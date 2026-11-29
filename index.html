@@ -15,7 +15,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"/>
 <link rel="apple-touch-icon" href="icons/icon-180.png"/>
 <link rel="icon" type="image/svg+xml" href="icons/icon.svg"/>
-<link rel="stylesheet" href="styles.css?v=2026-11-29b"/>
+<link rel="stylesheet" href="styles.css?v=2026-11-29c"/>
 </head>
 <body>
 
@@ -81,6 +81,7 @@
         </button>
       </div>
 
+      <button type="button" id="btn-near-any" class="near-link" hidden></button>
       <p id="route-preview" class="preview"></p>
 
       <button type="button" id="btn-module" class="module-field" aria-haspopup="dialog" aria-expanded="false" aria-controls="module-menu">
@@ -110,6 +111,7 @@
         <div>
           <div class="near-kicker">flying from</div>
           <h2 id="near-title" class="route-title"></h2>
+          <p id="near-note" class="near-note" hidden></p>
         </div>
         <button type="button" id="btn-near-close" class="icon-btn near-close" aria-label="back to planning">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
@@ -289,7 +291,7 @@
 <!-- city suggestions: at page level so the panel's scrolling can't clip it; app.js positions it -->
 <ul id="ac" class="ac" role="listbox" hidden></ul>
 
-<script src="app.js?v=2026-11-29b" defer></script>
-<script type="module" src="db.js?v=2026-11-29b"></script>
+<script src="app.js?v=2026-11-29c" defer></script>
+<script type="module" src="db.js?v=2026-11-29c"></script>
 </body>
 </html>
