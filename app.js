@@ -35,7 +35,7 @@ const CITIES = [
   {n:'accra',lat:5.56,lng:-0.20,c:'ghana'},{n:'addis ababa',lat:9.03,lng:38.74,c:'ethiopia'},
   {n:'riyadh',lat:24.69,lng:46.72,c:'saudi arabia'},{n:'tehran',lat:35.69,lng:51.39,c:'iran'},
   {n:'baghdad',lat:33.34,lng:44.40,c:'iraq'},{n:'lahore',lat:31.55,lng:74.34,c:'pakistan'},
-  {n:'chicago',lat:41.88,lng:-87.63,c:'united states'},{n:'toronto',lat:43.65,lng:-79.38,c:'canada'},
+  {n:'chicago',lat:41.88,lng:-87.70,c:'united states'},{n:'toronto',lat:43.72,lng:-79.40,c:'canada'},
   {n:'miami',lat:25.77,lng:-80.19,c:'united states'},{n:'vancouver',lat:49.25,lng:-123.12,c:'canada'},
   {n:'amsterdam',lat:52.37,lng:4.90,c:'netherlands'},{n:'berlin',lat:52.52,lng:13.40,c:'germany'},
   {n:'madrid',lat:40.42,lng:-3.70,c:'spain'},{n:'rome',lat:41.90,lng:12.50,c:'italy'},
@@ -518,7 +518,8 @@ let geo = null;
 // Shapes as 3d points [x,y,z, x,y,z, …], worked out once when the atlas loads:
 //   COAST   = the land (countries merged) as polygons, each a list of rings (outline, holes)
 //   BORDERS = the lines between countries only (no coastline), drawn on top
-let COAST = null, BORDERS = null;
+//   LAKES   = the big lakes (geo/lakes.json, made by tools/make_geo.py), cut out of the land
+let COAST = null, BORDERS = null, LAKES = null;
 function toXyz(line) {
   const a = new Float64Array(line.length * 3);
   line.forEach(([lng, lat], i) => { const v = ll2xyz(lat, lng); a[i*3] = v[0]; a[i*3+1] = v[1]; a[i*3+2] = v[2]; });
@@ -548,6 +549,14 @@ function polygons(geom) {   // GeoJSON repeats a ring's first point at its end: 
         makePassMap(geo);
       })
       .catch(e => console.error('country shapes failed to load', e));
+    // the lakes are our own file (no integrity hash needed); the globe is fine without them
+    fetch('geo/lakes.json?v=' + APP_VERSION)
+      .then(r => r.json())
+      .then(list => { LAKES = list.flatMap(l => l.p.map(poly => poly.map(r => {
+        const pts = []; for (let i = 0; i < r.length; i += 2) pts.push([r[i], r[i+1]]);
+        return toXyz(pts);
+      }))); })
+      .catch(e => console.error('lakes failed to load', e));
   };
   document.head.appendChild(s);
 })();
@@ -591,9 +600,9 @@ function horizonPoint(i, j) {
   const d = Math.hypot(x, y) || 1; x /= d; y /= d;
   return { sx: CX + x * R, sy: CY - y * R, ang: Math.atan2(-y, x) };
 }
-function landPaths(polys) {
+function landPaths(polys, into) {   // `into`: add to these paths instead of new ones
   const cY = Math.cos(rotY), sY = Math.sin(rotY), cX = Math.cos(rotX), sX = Math.sin(rotX);
-  const fill = new Path2D(), edge = new Path2D();
+  const { fill, edge } = into || { fill: new Path2D(), edge: new Path2D() };
   const TAU = Math.PI * 2;
   for (const rings of polys) {
     const chains = [];   // the visible stretches of this polygon's rings: { pts: [sx, sy, …], inn, out }
@@ -689,7 +698,7 @@ function drawGlobe() {
   const side = baseR * 2.5;
   const ox = Math.floor((CX - side / 2) * DPR) / DPR, oy = Math.floor((CY - side / 2) * DPR) / DPR;
   const px = Math.ceil(side * DPR) + 2;
-  const key = [rotX, rotY, zoom, CX, CY, baseR, DPR, !!COAST].join();
+  const key = [rotX, rotY, zoom, CX, CY, baseR, DPR, !!COAST, !!LAKES].join();
   if (key !== globeKey) {
     globeKey = key;
     if (globeLayer.width !== px) globeLayer.width = globeLayer.height = px;
@@ -716,15 +725,20 @@ function paintGlobe(ctx) {
   ctx.beginPath(); ctx.arc(CX, CY, baseR, 0, Math.PI * 2); ctx.clip();
 
   if (COAST) {
+    // the lakes go into the same paths: their shores get the shallow water too, and the
+    // even-odd fill leaves them as holes in the land, showing the water beneath
     const land = landPaths(COAST);
+    if (LAKES) landPaths(LAKES, land);
     ctx.lineJoin = 'round'; ctx.lineCap = 'round';
     const k = Math.min(R, baseR * 2.5);
     ctx.globalCompositeOperation = 'lighten';
     for (const [w, col] of SHALLOWS) { ctx.strokeStyle = col; ctx.lineWidth = w * k; ctx.stroke(land.edge); }
     ctx.globalCompositeOperation = 'source-over';
-    ctx.fillStyle = '#28524b'; ctx.fill(land.fill);
+    ctx.fillStyle = '#28524b'; ctx.fill(land.fill, 'evenodd');
     ctx.strokeStyle = 'rgba(150,215,190,0.30)'; ctx.lineWidth = 0.7; ctx.stroke(land.edge);
+    ctx.save(); ctx.clip(land.fill, 'evenodd');   // borders stop at the lake shores
     ctx.strokeStyle = 'rgba(150,215,190,0.20)'; ctx.lineWidth = 0.6; ctx.stroke(linePaths(BORDERS));
+    ctx.restore();
   }
   // shade the edge so it reads as a sphere, plus a soft highlight
   g = ctx.createRadialGradient(CX - baseR * 0.2, CY - baseR * 0.25, baseR * 0.5, CX, CY, baseR * 1.02);

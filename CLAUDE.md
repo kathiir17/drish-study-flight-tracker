@@ -158,6 +158,9 @@ The filename must stay `index.html` for Pages to serve it.
   the sea instead (tests/behaviour.py checks land/sea colours from 600 random views).
   Borders (`BORDERS`, between countries only) are near side only. Shallow water = the
   coastline stroked in solid steps with 'lighten' (`SHALLOWS`), so overlaps never add up.
+  Lakes (`LAKES`, geo/lakes.json, 16 big ones, built by tools/make_geo.py from Natural Earth)
+  join the land paths and the even-odd fill leaves them as holes; a city must stay ≥6 km from
+  a lake shore (tested).
   The globe is painted to its own canvas (`globeLayer`) and only repainted when the view changes.
 
 ## Known limitations

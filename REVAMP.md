@@ -164,8 +164,8 @@ split into 4a (map) and 4b (stats), pushed separately.
   city, recent-flights glow, "what's near {city}". **in progress: globe design** (29 nov 2026).
   done: grid lines gone, deeper ocean, shallow water along coasts (distance to the nearest
   shore, so enclosed seas aren't brighter), exact horizon clipping (fixed land/sea flipping).
-  next: big lakes (great lakes etc., coloured like the seas; cities beside them must stay on
-  land), state lines when zoomed in (us, india, …; no roads), sky (star brightness/colour,
+  big lakes (16, geo/lakes.json from tools/make_geo.py; coloured like the seas; toronto and
+  chicago moved ~7 km inland so their dots stay on land). next: state lines when zoomed in (us, india, …; no roads), sky (star brightness/colour,
   milky way, nebulae, a sun, occasional comet).
 - **anyone with the link can delete flights.** known; ignored for now.
 

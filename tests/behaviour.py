@@ -158,10 +158,31 @@ with sync_playwright() as p:
     ok(worst < 0.01, f"unproject is the exact inverse of project (worst {worst:.5f}px)")
     # land is land and sea is sea from every angle: shapes reaching round the planet must be
     # cut at the horizon properly, or big ones (russia, a merged eurasia) fill the sea instead
-    page.wait_for_function("COAST !== null", timeout=10000)
+    page.wait_for_function("COAST !== null && LAKES !== null", timeout=10000)
+    ok(page.evaluate("LAKES.length") >= 16, f"the big lakes load ({page.evaluate('LAKES.length')} shapes)")
+    # every city stays on dry land beside the lakes: not inside one, and its dot (about 6 km
+    # across fully zoomed in) clear of the shore. Moving a city a few km inland is the fix.
+    near = page.evaluate("""(async () => {
+      const lakes = await (await fetch('geo/lakes.json')).json(), out = [];
+      for (const c of CITIES) for (const l of lakes) for (const p of l.p) {
+        const r = p[0], n = r.length / 2, k = Math.cos(c.lat * Math.PI / 180);
+        let inside = false, best = Infinity;
+        for (let i = 0; i < n; i++) {
+          const j = (i + 1) % n, x1 = r[2*i], y1 = r[2*i+1], x2 = r[2*j], y2 = r[2*j+1];
+          if ((y1 > c.lat) !== (y2 > c.lat) && c.lng < (x2 - x1) * (c.lat - y1) / (y2 - y1) + x1) inside = !inside;
+          const ax = (x1 - c.lng) * k, ay = y1 - c.lat, dx = (x2 - x1) * k, dy = y2 - y1;
+          const t = Math.max(0, Math.min(1, -(ax*dx + ay*dy) / (dx*dx + dy*dy || 1)));
+          best = Math.min(best, Math.hypot(ax + t*dx, ay + t*dy) * 111.2);
+        }
+        if (inside || best < 6) out.push(`${c.n} ${inside ? 'is in' : best.toFixed(1) + ' km from'} ${l.n}`);
+      }
+      return out;
+    })()""")
+    ok(not near, f"no city is in a lake or within 6 km of its shore {near}")
     bad = page.evaluate("""(() => {
       const land = [[62,95],[60,60],[65,130],[60,-105],[23,10],[-80,0],[-80,120],[48,68],[-35,-65],[35,105],[55.7,37.6],[47,100],[5,22],[-25,134],[40,-100],[-10,-55],[75,-40]];
-      const sea = [[0,-150],[-30,-15],[-30,80],[30,-40],[20,160]];
+      const sea = [[0,-150],[-30,-15],[-30,80],[30,-40],[20,160],
+        [47.7,-87.5],[43.5,-87.0],[-1.0,33.0],[66.0,-121.0],[61.0,31.5],[44.8,-82.3]];   // the last six: lake superior, michigan, victoria, great bear, ladoga, huron
       const bad = [];
       const pix = (lat, lng) => { const p = projectLL(lat, lng);
         if (!p.vis || Math.hypot(p.sx - CX, p.sy - CY) > 0.75 * baseR) return null;   // the rim is shaded dark
