@@ -161,6 +161,10 @@ The filename must stay `index.html` for Pages to serve it.
   Lakes (`LAKES`, geo/lakes.json, 16 big ones, built by tools/make_geo.py from Natural Earth)
   join the land paths and the even-odd fill leaves them as holes; a city must stay ≥6 km from
   a lake shore (tested).
+  State lines (`STATES`, geo/states.json, fetched on first zoom past 1.6×) fade in per country
+  from `STATES_FROM` (russia 3.0); US/India codes (`drawStateLabels`) show once a state is
+  ~40–60px wide and never on a city's name. Country borders get a lavender band zoomed in.
+  All of it is clipped to land (tested: no pixel over sea or lakes).
   The globe is painted to its own canvas (`globeLayer`) and only repainted when the view changes.
 
 ## Known limitations

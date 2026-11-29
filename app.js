@@ -519,7 +519,62 @@ let geo = null;
 //   COAST   = the land (countries merged) as polygons, each a list of rings (outline, holes)
 //   BORDERS = the lines between countries only (no coastline), drawn on top
 //   LAKES   = the big lakes (geo/lakes.json, made by tools/make_geo.py), cut out of the land
-let COAST = null, BORDERS = null, LAKES = null;
+//   STATES  = state/province borders in the big countries (geo/states.json), only zoomed in
+let COAST = null, BORDERS = null, LAKES = null, STATES = null, STATE_LABELS = null, statesAsked = false;
+// State lines fade in over 0.6 of zoom from each country's own starting zoom (following
+// Natural Earth's detail levels: russia's many small regions only zoomed right in). Their
+// file is only fetched once she first zooms in past STATES_FETCH, so opening never waits.
+const STATES_FETCH = 1.6, STATES_FADE = 0.6;
+const STATES_FROM = { 'united states of america': 1.8, canada: 1.8, australia: 1.8, brazil: 2.0, india: 2.2, china: 2.2, russia: 3.0 };
+function loadStates() {
+  statesAsked = true;
+  fetch('geo/states.json?v=' + APP_VERSION)
+    .then(r => r.json())
+    .then(d => {
+      STATE_LABELS = Object.entries(d.labels).map(([country, list]) => ({
+        from: STATES_FROM[country] ?? 2.2,
+        list: list.map(([code, lng, lat, km2]) => ({ code, p: ll2xyz(lat, lng), km: Math.sqrt(km2) })),
+      }));
+      STATES = Object.entries(d.lines).map(([country, lines]) => ({
+        from: STATES_FROM[country] ?? 2.2,
+        lines: lines.map(l => { const pts = []; for (let i = 0; i < l.length; i += 2) pts.push([l[i], l[i+1]]); return toXyz(pts); }),
+      }));
+    })
+    .catch(e => { statesAsked = false; console.error('state lines failed to load', e); });   // try again next zoom
+}
+function statesAlpha(from) { return clamp((zoom - from) / STATES_FADE, 0, 1); }
+// US and Indian states get their two-letter code in the middle, faintly. Each fades in once
+// the state is big enough on screen (its size in px, from its area), so the big states show
+// first and tiny ones (dc, delhi) never do. Biggest first; one that would overlap another, a
+// city's dot or name (where its name would go, whether or not it fits), or the globe's edge is skipped.
+const FONT_STATE = '600 9.5px ui-rounded, "SF Pro Rounded", -apple-system, system-ui, sans-serif';
+let stateLabelsDrawn = [];   // [code, x, y] of each drawn last time (for the tests)
+function drawStateLabels(ctx) {
+  stateLabelsDrawn = [];
+  if (!STATE_LABELS) return;
+  const boxes = [];
+  ctx.font = FONT_LABEL;
+  for (const c of CITIES) {
+    const p = projectLL(c.lat, c.lng);
+    if (p.vis) boxes.push([p.sx - 6, p.sy - 12, p.sx + 10 + ctx.measureText(c.n).width, p.sy + 8]);
+  }
+  ctx.font = FONT_STATE; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  for (const country of STATE_LABELS) {
+    const sa = statesAlpha(country.from);
+    if (sa <= 0) continue;
+    for (const st of country.list) {
+      const a = sa * clamp((st.km / 6371 * R - 40) / 20, 0, 1);
+      if (a <= 0) continue;
+      const p = project(...st.p);
+      if (!p.vis || p.z < 0.3) continue;
+      const w = ctx.measureText(st.code).width / 2 + 3, box = [p.sx - w, p.sy - 8, p.sx + w, p.sy + 8];
+      if (Math.hypot(p.sx - CX, p.sy - CY) + w + 8 > baseR) continue;   // too close to the edge
+      if (boxes.some(b => box[0] < b[2] && box[2] > b[0] && box[1] < b[3] && box[3] > b[1])) continue;
+      boxes.push(box); stateLabelsDrawn.push([st.code, p.sx, p.sy]);
+      ctx.fillStyle = `rgba(215,235,225,${(0.32 * a).toFixed(3)})`; ctx.fillText(st.code, p.sx, p.sy);
+    }
+  }
+}
 function toXyz(line) {
   const a = new Float64Array(line.length * 3);
   line.forEach(([lng, lat], i) => { const v = ll2xyz(lat, lng); a[i*3] = v[0]; a[i*3+1] = v[1]; a[i*3+2] = v[2]; });
@@ -695,10 +750,11 @@ const SHALLOWS = Array.from({ length: 12 }, (_, i) => {
 const globeLayer = document.createElement('canvas'), globeCtx = globeLayer.getContext('2d');
 let globeKey = '', globeBox = null;
 function drawGlobe() {
+  if (zoom > STATES_FETCH && !statesAsked) loadStates();
   const side = baseR * 2.5;
   const ox = Math.floor((CX - side / 2) * DPR) / DPR, oy = Math.floor((CY - side / 2) * DPR) / DPR;
   const px = Math.ceil(side * DPR) + 2;
-  const key = [rotX, rotY, zoom, CX, CY, baseR, DPR, !!COAST, !!LAKES].join();
+  const key = [rotX, rotY, zoom, CX, CY, baseR, DPR, !!COAST, !!LAKES, !!STATES].join();
   if (key !== globeKey) {
     globeKey = key;
     if (globeLayer.width !== px) globeLayer.width = globeLayer.height = px;
@@ -736,8 +792,24 @@ function paintGlobe(ctx) {
     ctx.globalCompositeOperation = 'source-over';
     ctx.fillStyle = '#28524b'; ctx.fill(land.fill, 'evenodd');
     ctx.strokeStyle = 'rgba(150,215,190,0.30)'; ctx.lineWidth = 0.7; ctx.stroke(land.edge);
-    ctx.save(); ctx.clip(land.fill, 'evenodd');   // borders stop at the lake shores
-    ctx.strokeStyle = 'rgba(150,215,190,0.20)'; ctx.lineWidth = 0.6; ctx.stroke(linePaths(BORDERS));
+    ctx.save(); ctx.clip(land.fill, 'evenodd');   // borders stop at the coast and lake shores
+    for (const st of STATES || []) {   // state lines: fainter and finer than country borders, lightly dashed
+      const sa = statesAlpha(st.from);
+      if (sa <= 0) continue;
+      ctx.setLineDash([3, 2.5]);
+      ctx.strokeStyle = `rgba(150,215,190,${(0.22 * sa).toFixed(3)})`; ctx.lineWidth = 0.55; ctx.stroke(linePaths(st.lines));
+      ctx.setLineDash([]);
+    }
+    // Country borders get firmer as she zooms in, so they stand apart from state lines: a
+    // soft lavender band under a slightly brighter line (like apple maps). Zoomed out (≤1.5x)
+    // they're plain thin lines.
+    const bz = clamp((zoom - 1.5) / 1.5, 0, 1), borders = linePaths(BORDERS);
+    if (bz > 0) {
+      ctx.strokeStyle = `rgba(200,180,230,${(0.08 * bz).toFixed(3)})`; ctx.lineWidth = 1 + 3 * bz; ctx.stroke(borders);
+    }
+    ctx.strokeStyle = `rgba(${Math.round(150 + 40 * bz)},${Math.round(215 - 15 * bz)},${Math.round(190 + 35 * bz)},${(0.20 + 0.10 * bz).toFixed(3)})`;
+    ctx.lineWidth = 0.6 + 0.4 * bz; ctx.stroke(borders);
+    drawStateLabels(ctx);
     ctx.restore();
   }
   // shade the edge so it reads as a sphere, plus a soft highlight

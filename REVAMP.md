@@ -165,8 +165,10 @@ split into 4a (map) and 4b (stats), pushed separately.
   done: grid lines gone, deeper ocean, shallow water along coasts (distance to the nearest
   shore, so enclosed seas aren't brighter), exact horizon clipping (fixed land/sea flipping).
   big lakes (16, geo/lakes.json from tools/make_geo.py; coloured like the seas; toronto and
-  chicago moved ~7 km inland so their dots stay on land). next: state lines when zoomed in (us, india, …; no roads), sky (star brightness/colour,
-  milky way, nebulae, a sun, occasional comet).
+  chicago moved ~7 km inland so their dots stay on land), state lines zoomed in (7 big
+  countries, each from its own zoom: russia last; us + india get faint 2-letter codes; country
+  borders gain a soft lavender band zoomed in so they read apart from states). next: sky
+  (star brightness/colour, milky way, nebulae, a sun, occasional comet).
 - **anyone with the link can delete flights.** known; ignored for now.
 
 ## open questions

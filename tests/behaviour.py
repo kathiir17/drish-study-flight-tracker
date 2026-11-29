@@ -128,6 +128,7 @@ with sync_playwright() as p:
     print("camera maths")
     ctx, page, errs = new_page(b, viewport={"width": 1440, "height": 900})
     page.goto(BASE); page.wait_for_timeout(1500)
+    ok(page.evaluate("!statesAsked && STATES === null"), "state lines aren't fetched when the app opens")
     worst = page.evaluate("""(() => {
       let worst = 0, n = 0;
       for (let i = 0; i < 400; i++) {
@@ -159,6 +160,37 @@ with sync_playwright() as p:
     # land is land and sea is sea from every angle: shapes reaching round the planet must be
     # cut at the horizon properly, or big ones (russia, a merged eurasia) fill the sea instead
     page.wait_for_function("COAST !== null && LAKES !== null", timeout=10000)
+    # state lines: faded in from their country's start zoom (not fetched at the normal zoom: checked at start-up above)
+    fade = page.evaluate("[1, 1.8, 2.1, 2.4, 4].map(z => { setZoom(z); const a = statesAlpha(1.8); setZoom(1); return +a.toFixed(2); })")
+    ok(fade == [0, 0, 0.5, 1, 1], f"state lines fade in over 0.6 of zoom from their country's start (1.8 → 2.4) {fade}")
+    ok(page.evaluate("STATES_FROM.russia > STATES_FROM['united states of america']"), "russia's many small regions only show further zoomed in")
+    page.evaluate("setZoom(2); drawGlobe(); setZoom(1)")
+    page.wait_for_function("STATES !== null", timeout=10000)
+    n = page.evaluate("STATES.reduce((n, s) => n + s.lines.length, 0)")
+    ok(n > 300 and page.evaluate("STATES.length") == 7, f"zooming in loads the state lines (7 countries, {n} lines)")
+    # two-letter codes for US and Indian states: big states first, never over a city
+    codes = page.evaluate("""(() => {
+      const at = (la, lo, z) => { const v = viewCentredOn(ll2xyz(la, lo), z); rotX = v.rotX; rotY = v.rotY; setZoom(z);
+        globeKey = ''; drawGlobe(); return stateLabelsDrawn.map(l => l[0]); };
+      const r = { us17: at(39, -97, 1.7), us30: at(39, -92, 3), ne4: at(41, -73, 4), in4: at(25, 82, 4), in3: at(21, 80, 3) };
+      // nothing drawn within a city's dot or name
+      r.clash = [];
+      for (const [la, lo] of [[39,-92],[41,-73],[25,82],[19,75]]) {
+        at(la, lo, 4); ctx.font = FONT_LABEL;
+        for (const [code, x, y] of stateLabelsDrawn) for (const c of CITIES) {
+          const p = projectLL(c.lat, c.lng); if (!p.vis) continue;
+          if (x > p.sx - 6 && x < p.sx + 10 + ctx.measureText(c.n).width && y > p.sy - 12 && y < p.sy + 8) r.clash.push(code + '/' + c.n);
+        }
+      }
+      rotX = 0.3; rotY = 0; setZoom(1); globeKey = '';
+      return r;
+    })()""")
+    ok(not codes["us17"], f"no state codes before the lines show {codes['us17']}")
+    ok(len(codes["us30"]) > 25 and "TX" in codes["us30"] and "DC" not in codes["us30"], f"zoomed in on the US, the states get codes ({len(codes['us30'])})")
+    ok("RI" not in codes["ne4"] and "DC" not in codes["ne4"], f"tiny states never get one, even fully zoomed in {codes['ne4']}")
+    ok({"UP", "MP", "BR"} <= set(codes["in4"]) and "DL" not in codes["in4"], f"indian states get codes too {codes['in4']}")
+    ok("OD" in codes["in3"] + codes["in4"] and "OR" not in codes["in3"] + codes["in4"], "india's codes are the 2023 ones (odisha = OD)")
+    ok(not codes["clash"], f"no state code sits on a city's dot or name {codes['clash']}")
     ok(page.evaluate("LAKES.length") >= 16, f"the big lakes load ({page.evaluate('LAKES.length')} shapes)")
     # every city stays on dry land beside the lakes: not inside one, and its dot (about 6 km
     # across fully zoomed in) clear of the shore. Moving a city a few km inland is the fix.
@@ -182,7 +214,7 @@ with sync_playwright() as p:
     bad = page.evaluate("""(() => {
       const land = [[62,95],[60,60],[65,130],[60,-105],[23,10],[-80,0],[-80,120],[48,68],[-35,-65],[35,105],[55.7,37.6],[47,100],[5,22],[-25,134],[40,-100],[-10,-55],[75,-40]];
       const sea = [[0,-150],[-30,-15],[-30,80],[30,-40],[20,160],
-        [47.7,-87.5],[43.5,-87.0],[-1.0,33.0],[66.0,-121.0],[61.0,31.5],[44.8,-82.3]];   // the last six: lake superior, michigan, victoria, great bear, ladoga, huron
+        [47.4,-86.6],[42.8,-87.0],[-0.9,32.9],[66.0,-120.3],[60.8,31.6],[44.6,-82.4]];   // the last six: the middles (≥39 km from shore) of lake superior, michigan, victoria, great bear, ladoga, huron
       const bad = [];
       const pix = (lat, lng) => { const p = projectLL(lat, lng);
         if (!p.vis || Math.hypot(p.sx - CX, p.sy - CY) > 0.75 * baseR) return null;   // the rim is shaded dark
@@ -197,6 +229,38 @@ with sync_playwright() as p:
       return bad;
     })()""")
     ok(not bad, f"land and sea look right from 600 random views ({len(bad)} wrong: {bad[:3]})")
+    # state lines stay on land: zoomed in over the big countries, every pixel they change
+    # must be inside the land shape or within 1.5px of its edge (the clip's anti-aliasing:
+    # at a sharp cape, a pixel just off the tip is partly covered)
+    res = page.evaluate("""(() => {
+      const centres = [[39,-97],[22,79],[56,45],[60,100],[35,105],[-10,-52],[56,-100],[-27,134],[45,-80],[0,32]];
+      const probe = document.createElement('canvas').getContext('2d'); probe.lineWidth = 3;
+      let changed = 0, leaks = [];
+      for (let i = 0; i < 40; i++) {
+        const [la, lo] = centres[i % centres.length];
+        const v = viewCentredOn(ll2xyz(la + (Math.random() - 0.5) * 10, lo + (Math.random() - 0.5) * 16), 2.4 + Math.random() * 1.6);
+        rotX = v.rotX; rotY = v.rotY; setZoom(v.zoom);
+        ctx.clearRect(0, 0, W, H); drawGlobe();
+        const a = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+        const keep = STATES; STATES = null; globeKey = '';   // the same view without state lines
+        ctx.clearRect(0, 0, W, H); drawGlobe();
+        const b = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+        STATES = keep; globeKey = '';
+        const land = landPaths(COAST); landPaths(LAKES, land);
+        const onLand = (x, y) => probe.isPointInPath(land.fill, x, y, 'evenodd') || probe.isPointInStroke(land.fill, x, y);
+        for (let py = 0; py < canvas.height; py++) for (let px = 0; px < canvas.width; px++) {
+          const k = (py * canvas.width + px) * 4;
+          if (Math.abs(a[k] - b[k]) + Math.abs(a[k+1] - b[k+1]) + Math.abs(a[k+2] - b[k+2]) < 3) continue;
+          changed++;
+          const x = (px + 0.5) / DPR, y = (py + 0.5) / DPR;
+          if (!onLand(x, y))
+            leaks.length < 5 && leaks.push([Math.round(x), Math.round(y), la, lo]);
+        }
+      }
+      rotX = 0.3; rotY = 0; setZoom(1); globeKey = '';
+      return [changed, leaks];
+    })()""")
+    ok(res[0] > 1000 and not res[1], f"state lines are drawn ({res[0]} pixels over 40 zoomed views) and never over sea or lakes {res[1]}")
 
     print("mac: grabbing, zooming to the cursor, facing routes")
     page.evaluate("rotX = 0.3; rotY = 0; setZoom(1); cam.tZoom = 1; cam.auto = null")
