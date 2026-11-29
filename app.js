@@ -106,6 +106,190 @@ const CITIES = [
   {n:'ponta delgada',lat:37.74,lng:-25.68,c:'portugal'},{n:'longyearbyen',lat:78.22,lng:15.65,c:'svalbard'},
   {n:'easter island',lat:-27.11,lng:-109.35,c:'chile'},
 ];
+// One fun fact per city (shown on the landed card, the "fun facts" toggle, passes, map and stats).
+// Each was checked against a source: see city-facts-sources.md. Keep them lowercase, ≤120 characters.
+const CITY_FACTS = {
+  "london": "the tube is the world's oldest underground railway: its first trains ran in 1863, pulled by steam engines",
+  "paris": "paris has its own little statue of liberty on an island in the seine, gazing west towards its big sister",
+  "new york": "the library's stone lions are called patience and fortitude, named by the mayor in the 1930s to cheer the city on",
+  "tokyo": "shinjuku is the world's busiest train station, with millions of people passing through every day",
+  "sydney": "the opera house roof is covered in more than a million tiles, all made in sweden",
+  "dubai": "high up in the burj khalifa, people break their ramadan fast a few minutes later: the sun sets later up there",
+  "singapore": "singapore names new orchids after famous visitors: there's one for nelson mandela and one for shah rukh khan",
+  "são paulo": "home to the biggest japanese community outside japan, centred on the lantern-lit liberdade district",
+  "cairo": "al-azhar, founded around 970, is one of the oldest universities in the world that's still teaching",
+  "mumbai": "about 5,000 dabbawalas deliver around 200,000 home-cooked lunches a day, and almost never get one wrong",
+  "los angeles": "it's named after the virgin mary, \"our lady, queen of the angels\", rather than after angels themselves",
+  "nairobi": "nairobi has a national park inside the city, so you can spot giraffes with skyscrapers behind them",
+  "moscow": "some metro stations have chandeliers and marble halls: they were built as \"palaces for the people\"",
+  "beijing": "legend says the forbidden city has 9,999 rooms, one short of heaven's; surveys count about 8,886",
+  "cape town": "table mountain alone has around 2,200 kinds of plant, more than the whole of the uk",
+  "mexico city": "the aztecs built it on an island in a lake, and the old lakebed means it still sinks a little each year",
+  "shanghai": "its maglev train floats on magnets and whisks you 30 km to the airport in about 8 minutes",
+  "delhi": "the iron pillar at the qutb complex has stood outside for about 1,600 years with barely any rust",
+  "istanbul": "istanbul sits on two continents, so lots of people ride a ferry from asia to europe on their way to work",
+  "osaka": "osaka's food motto is \"kuidaore\": eat until you drop, or until your wallet gives up",
+  "karachi": "karachi is home to the edhi foundation, which holds the record for the world's largest volunteer ambulance service",
+  "dhaka": "called the rickshaw capital of the world, and its hand-painted rickshaw art is on unesco's heritage list",
+  "bangkok": "bangkok's full ceremonial name is 168 letters long, the longest place name in the world",
+  "kolkata": "the howrah bridge has no nuts or bolts: its whole steel frame is held together with rivets",
+  "lagos": "lagos is portuguese for \"lakes\", but locals often still call their city by its yoruba name, eko",
+  "kinshasa": "kinshasa and brazzaville are the world's closest pair of capital cities, with just a river between them",
+  "jakarta": "under the dutch, jakarta was called batavia, after an ancient tribe the dutch saw as their ancestors",
+  "seoul": "a motorway once covered seoul's cheonggyecheon stream, so the city tore it down and brought the stream back",
+  "taipei": "taipei 101 hides a 660-tonne golden ball that stops it swaying in the wind, and the ball has its own mascot",
+  "hong kong": "hong kong's 800-metre chain of hillside escalators runs downhill in the morning rush, then uphill the rest of the day",
+  "kuala lumpur": "kuala lumpur means \"muddy confluence\": the city grew up right where two rivers meet",
+  "manila": "manila's binondo, set up in 1594, is often called the oldest chinatown in the world",
+  "bogotá": "every sunday, more than 100 km of bogotá's roads close to cars so people can cycle, skate and stroll",
+  "lima": "lima almost never gets proper rain, just a soft misty drizzle that locals call garúa",
+  "santiago": "chileans have \"once\" (eleven): a cosy teatime meal, often eaten instead of dinner, at nowhere near 11",
+  "buenos aires": "avenida 9 de julio is so wide it fills a whole city block, with up to seven lanes each way",
+  "johannesburg": "vilakazi street in soweto was home to two nobel peace prize winners: nelson mandela and desmond tutu",
+  "casablanca": "the hassan ii mosque stands partly over the atlantic, and its prayer-hall roof slides open to the sky",
+  "accra": "accra comes from \"nkran\", the akan word for ants, after the anthills that once dotted the land around it",
+  "addis ababa": "addis ababa means \"new flower\", a name picked by empress taytu in the 1880s",
+  "riyadh": "riyadh means \"gardens\", after the date-palm orchards and oasis towns it grew from",
+  "tehran": "tehran's grand bazaar is a maze of more than 10 km of corridors, with mosques and banks tucked inside",
+  "baghdad": "baghdad began in the 760s as a perfectly round city, with four gates and a palace at its centre",
+  "lahore": "the novel kim opens with its hero sitting astride lahore's giant zamzama cannon, outside the museum",
+  "chicago": "every st patrick's day chicago dyes its river bright green, a tradition going since 1962",
+  "toronto": "under downtown toronto runs path, about 30 km of walkways lined with shops, so you can dodge the winter",
+  "miami": "miami is the only major us city founded by a woman: julia tuttle, who owned the land it was built on",
+  "vancouver": "stanley park is about a fifth bigger than new york's central park, with forest right next to downtown",
+  "amsterdam": "many canal houses lean forward on purpose, so furniture hoisted up by the hook on top doesn't bump the windows",
+  "berlin": "berlin has nearly 1,000 bridges, more than twice as many as venice",
+  "madrid": "guinness lists madrid's botín, said to date from 1725, as the oldest restaurant in the world",
+  "rome": "the coins people toss into the trevi fountain are scooped up and given to charity",
+  "lisbon": "lisbon's livraria bertrand opened in 1732 and is the world's oldest bookshop that's still open",
+  "vienna": "vienna's schönbrunn zoo opened in 1752, making it the oldest zoo in the world still running",
+  "warsaw": "marie curie was born in warsaw, and she's still the only person with nobel prizes in two different sciences",
+  "stockholm": "over 90 of stockholm's 100 metro stations are decorated with art: \"the world's longest art gallery\"",
+  "auckland": "auckland is built on a field of about 50 volcanoes, including mount eden and rangitoto island",
+  "melbourne": "melbourne has the biggest tram network in the world, with about 250 km of track",
+  "houston": "after landing on the moon in 1969, neil armstrong's first message began \"houston, tranquility base here\"",
+  "anchorage": "anchorage's lake hood is one of the busiest seaplane bases on earth, buzzing with little float planes",
+  "havana": "havana's coppelia ice cream park, named after a ballet, serves thousands of scoops to happy queues every day",
+  "caracas": "the university's concert hall is tuned by 31 floating \"clouds\" made by the artist alexander calder",
+  "la paz": "la paz has the world's longest city cable car network, gliding people up and down the mountainside",
+  "dakar": "dakar is the westernmost city on mainland africa: next stop west, the open atlantic",
+  "almaty": "almaty is probably named after apples, and the wild apples in its hills are ancestors of the ones we eat",
+  "tashkent": "tashkent is traditionally said to mean \"stone city\", from the turkic \"tash\" (stone) and \"kent\" (city)",
+  "ulaanbaatar": "ulaanbaatar is the coldest capital city in the world, with winter nights below −30°c",
+  "krasnoyarsk": "krasnoyarsk's big bridge over the yenisei river is pictured on russia's 10-rouble banknote",
+  "perth": "a dutch explorer mistook the quokkas near perth for giant rats, so he named the island \"rats' nest\": rottnest",
+  "jaffna": "the jaffna peninsula has millions of palmyra palms, whose sweet sap is boiled down into palm sugar",
+  "bordeaux": "bordeaux's \"water mirror\" is a huge granite square under just 2 cm of water, made for reflections and splashing",
+  "cusco": "inca walls here fit so snugly without mortar that, it's said, you can't slide a knife blade between the stones",
+  "jaipur": "jaipur was painted pink to welcome a visiting prince in 1876, and the old city is still kept pink by law",
+  "minsk": "minsk's national library is shaped like a giant 26-sided gem, a rhombicuboctahedron",
+  "mendoza": "mendoza is in a desert, but little stone channels along its streets water about 100,000 trees",
+  "islamabad": "islamabad's faisal mosque has no dome: it's shaped like a giant desert tent instead",
+  "maracaibo": "lake maracaibo gets more lightning than anywhere else on earth, flickering on well over 100 nights a year",
+  "antalya": "antalya's grand marble gate was built to honour the roman emperor hadrian, who visited in 130 ad",
+  "muscat": "muscat's grand mosque has a 21-tonne hand-knotted carpet that took 600 weavers four years to make",
+  "hohhot": "hohhot means \"blue city\" in mongolian, a colour tied to the sky",
+  "bengaluru": "legend says a lost king was fed boiled beans here, so he called it \"town of boiled beans\": bengaluru",
+  "belgrade": "belgrade means \"white city\", perhaps after the pale limestone it sits on, right where two rivers meet",
+  "amman": "amman was once called philadelphia, and it still has a 6,000-seat roman theatre right downtown",
+  "varanasi": "varanasi is one of the oldest continuously lived-in cities on earth, with more than 80 riverside ghats",
+  "phuket": "phuket's name most likely comes from the malay word \"bukit\", meaning hill, which is how it looks from the sea",
+  "irkutsk": "nearby lake baikal is the deepest lake on earth and holds about a fifth of the world's unfrozen fresh water",
+  "monterrey": "monterrey's skyline is crowned by cerro de la silla, a mountain shaped like a horse's saddle",
+  "upington": "upington's airport has a runway about 4.9 km long, one of the longest in the world, built for the kalahari heat",
+  "yangon": "the tip of yangon's golden shwedagon pagoda is studded with thousands of diamonds and rubies",
+  "porto alegre": "porto alegre means \"joyful port\", and it's also nicknamed \"smile city\"",
+  "libreville": "libreville is french for \"free town\": it was founded in 1849 as a new home for freed people",
+  "kingston": "bob marley's old house on hope road in kingston is now a museum all about him",
+  "da nang": "da nang's dragon bridge is shaped like a dragon, and on weekend nights it breathes real fire and water",
+  "juba": "juba is the capital of the world's newest country, south sudan, independent since 2011",
+  "atlanta": "coca-cola was invented in atlanta in 1886 by a pharmacist, and first sold at a pharmacy for five cents a glass",
+  "new orleans": "new orleans is known as the birthplace of jazz, which grew up on its streets in the early 1900s",
+  "salta": "salta's \"train to the clouds\" climbs to about 4,220 m, crossing a viaduct high in the andes",
+  "iquitos": "iquitos is the largest city on earth you can't drive to: you arrive by amazon riverboat or by plane",
+  "phoenix": "phoenix gets more sunshine than any other big city on earth, nearly 3,900 hours a year",
+  "chihuahua": "the tiny chihuahua dog is named after this part of mexico, where outsiders first found the breed",
+  "boise": "boise's name probably comes from the french \"les bois\", the woods, after the trees along its river",
+  "las vegas": "las vegas is spanish for \"the meadows\", after green springs that once bubbled up in the desert here",
+  "kisangani": "just upriver of kisangani, the congo tumbles over boyoma falls, often called the biggest waterfall by volume",
+  "mbandaka": "mbandaka sits almost exactly on the equator: the line passes just a few km south of town",
+  "asmara": "asmara has a 1930s petrol station shaped like an aeroplane, and the whole city is a unesco site",
+  "jeddah": "jeddah's king fahd fountain shoots seawater 312 m into the sky, the tallest fountain in the world",
+  "juneau": "juneau is the only us mainland state capital with no road in: you arrive by boat or by plane",
+  "prince george": "prince george's mascot is mr. pg, an 8-metre-tall figure built to celebrate the city's forests",
+  "nouadhibou": "the iron ore trains that end at nouadhibou can be up to 3 km long, among the longest trains on earth",
+  "las palmas": "columbus stopped at las palmas in 1492 to fix one of his ships before sailing across the atlantic",
+  "kerikeri": "kerikeri has new zealand's oldest building, a wooden house from 1822, and its oldest stone one next door",
+  "norfolk island": "many islanders descend from the bounty's crew and speak norf'k, a mix of old english and tahitian",
+  "lord howe island": "its giant stick insect, the \"tree lobster\", was thought extinct until 24 were found on a nearby sea stack in 2001",
+  "windhoek": "windhoek probably means \"windy corner\" in afrikaans, and its older names point to its hot springs",
+  "lubango": "lubango has its own giant christ statue on a hilltop, inspired by the famous one in rio",
+  "luanda": "luanda was founded in 1576, making it one of the oldest cities built by europeans in africa",
+  "kuching": "kuching may be named after the malay word for cat, and it leans right in: cat statues and a whole cat museum",
+  "kota kinabalu": "kota kinabalu is named after nearby mount kinabalu, the tallest mountain in malaysia and on borneo",
+  "cebu": "anthony bourdain tried cebu's lechon, a whole roast pig, and called it the \"best pig ever\"",
+  "adelaide": "adelaide's city centre is wrapped in a ring of parkland, planned that way all the way back in 1836",
+  "ceduna": "ceduna throws an oyster festival every year, celebrating the oysters grown in its clear, clean bays",
+  "forrest": "tiny forrest sits on the world's longest straight railway track: about 478 km without a single bend",
+  "kalgoorlie": "kalgoorlie's super pit gold mine is about 3.5 km long and over 600 m deep, right on the edge of town",
+  "carnarvon": "carnarvon's nasa station sent the command that pointed apollo astronauts towards the moon",
+  "port hedland": "flatback sea turtles, which nest only in australia, lay their eggs right on port hedland's main beach",
+  "broome": "at low tide under a rising full moon, broome's mudflats glow like a \"staircase to the moon\"",
+  "kupang": "after the bounty mutiny, captain bligh steered a tiny open boat about 6,700 km to safety in kupang",
+  "denpasar": "on nyepi, bali's day of silence, the whole island goes quiet for 24 hours, and even the airport closes",
+  "edinburgh": "every august edinburgh hosts the fringe, the world's biggest arts festival, where anyone can put on a show",
+  "tórshavn": "tórshavn's little tinganes peninsula has hosted a parliament since viking times, one of the oldest anywhere",
+  "reykjavík": "reykjavík is the northernmost capital of any country, and hot spring water keeps its pavements free of ice",
+  "kulusuk": "kulusuk is a tiny village of about 200 people on an island off greenland's icy east coast",
+  "nuuk": "nuuk's tourist office was built with a giant postbox, ready for letters to santa",
+  "iqaluit": "iqaluit means \"place of many fish\" in inuktitut, after the arctic char in its river",
+  "kuujjuaq": "kuujjuaq means \"great river\" in inuktitut, and it's the biggest inuit community in northern quebec",
+  "chibougamau": "chibougamau is a cree name, usually translated as \"gathering place\"",
+  "xining": "xining is where the qinghai–tibet railway begins, the highest railway in the world, climbing past 5,000 m",
+  "astana": "astana has changed its name six times since 1830, and today's name simply means \"capital\" in kazakh",
+  "syktyvkar": "syktyvkar is komi for \"town on the sysola\", the river it sits beside",
+  "herat": "herat's great mosque glows with blue mosaics, made from tiny chipped tiles fitted together by hand",
+  "harare": "every october harare's streets turn purple as its jacaranda trees burst into bloom",
+  "aktobe": "aktobe means \"white hill\" in kazakh, after the heights where the first settlement stood",
+  "porto velho": "porto velho means \"old port\", and it sits on the madeira, one of the amazon's biggest tributaries",
+  "khanty-mansiysk": "khanty-mansiysk sits just upriver from where the irtysh meets the mighty ob, and hosts biathlon world cups",
+  "denver": "a step on denver's capitol is marked \"one mile above sea level\", which is how it's the mile high city",
+  "harbin": "every winter harbin builds a glowing city of ice, from blocks sawn out of its frozen river",
+  "hovd": "hovd is home to people from more than ten ethnic groups, a real mix for a small mongolian city",
+  "chongqing": "in chongqing a monorail runs right through a 19-storey block of flats, with a station inside it",
+  "brasília": "brasília was built from scratch in about 41 months, in a shape often compared to an aeroplane",
+  "kano": "kano's kofar mata dye pits have been turning cloth indigo-blue for more than 500 years",
+  "alice springs": "alice springs holds a boat race on a dry riverbed: crews run along the sand inside bottomless boats",
+  "cuiabá": "an obelisk in cuiabá marks what was long reckoned the exact centre of south america",
+  "volgograd": "volgograd is named after the volga, the river it stretches along for kilometres",
+  "são gabriel da cachoeira": "the first town in brazil to make indigenous languages official, right alongside portuguese",
+  "boa vista": "boa vista is the only brazilian state capital entirely north of the equator, so its seasons run backwards",
+  "santarém": "at santarém the blue tapajós and the milky amazon flow side by side for kilometres without mixing",
+  "ouagadougou": "every two years ouagadougou hosts fespaco, africa's biggest film festival",
+  "lubumbashi": "lubumbashi was built around a copper smelter in 1910, and it's still the heart of congo's copper country",
+  "fort mcmurray": "fort mcmurray sits deep in the boreal forest, right where four rivers meet",
+  "nukus": "a museum in desert nukus hides one of the world's biggest collections of russian avant-garde art",
+  "n'djamena": "n'djamena sits where two rivers meet, with cameroon just a short bridge away across the water",
+  "faya-largeau": "faya-largeau is an oasis deep in the sahara, where date palm groves grow in the middle of the desert",
+  "el fasher": "el fasher grew up in the late 1700s around the palace of the sultans of darfur",
+  "kufra": "kufra's farms are giant green circles about 1 km across, watered from ancient groundwater and seen from space",
+  "sebha": "sebha's hilltop fort is pictured on the back of libya's ten-dinar banknote",
+  "oulu": "every summer oulu hosts the air guitar world championships, rocking out on invisible guitars since 1996",
+  "novosibirsk": "novosibirsk began in 1893 as a camp for the builders of a trans-siberian railway bridge over the ob",
+  "honolulu": "honolulu's ʻiolani palace is the only royal palace in the us, and it had electric lights by 1886",
+  "suva": "suva gets about 3 metres of rain a year, which keeps its gardens wonderfully lush and green",
+  "papeete": "papeete roughly means \"water from a basket\", after an old taboo that changed the everyday word for water",
+  "nouméa": "nouméa sits on one of the world's largest lagoons, a unesco site ringed by a barrier reef 1,500 km long",
+  "port vila": "near port vila you can post a waterproof postcard at the world's first underwater post office",
+  "malé": "malé fits over 200,000 people on an island of about 2 km², making it one of the most crowded cities on earth",
+  "port louis": "port louis has a museum for the 1847 \"blue penny\", one of the rarest postage stamps in the world",
+  "victoria": "victoria's little silver clock tower is a copy of \"little ben\", a clock in london",
+  "praia": "praia's old town sits up on a flat-topped hill called the plateau, looking down over the port",
+  "ponta delgada": "in the 1800s ponta delgada's port grew by shipping pineapples and tea to europe",
+  "longyearbyen": "just outside longyearbyen, a vault inside a frozen mountain stores over a million seed samples from around the world",
+  "easter island": "easter island has nearly 900 giant moai statues, almost all carved from the rock of one volcano",
+};
+for (const c of CITIES) c.fact = CITY_FACTS[c.n] || '';
 // Each city's main airport code, for the boarding passes.
 const AIRPORTS = {
   'london':'LHR', 'paris':'CDG', 'new york':'JFK', 'tokyo':'HND', 'sydney':'SYD', 'dubai':'DXB', 'singapore':'SIN',
@@ -801,7 +985,10 @@ function pointerEnd(e) {
     dragging = false; grab = null;
     if (e.type === 'pointerup' && press && !press.moved) {
       if (activeView === 'map') mapTap(press.x, press.y, e.pointerType !== 'mouse');
-      else if (press.city) onCityTap(press.city);
+      else {
+        if (factsOn && e.pointerType !== 'mouse') factTap = press.city;   // touch: a tap shows that city's fact (empty space hides it)
+        if (press.city) onCityTap(press.city);
+      }
     }
     press = null; pressedCity = null;
     canvas.style.cursor = 'grab';
@@ -1244,6 +1431,8 @@ function renderState() {
     $('ld-title').textContent = `landed in ${f.to.n}`;
     $('ld-sub').textContent = `${fmtNum(f.km)} km and ${durWords(f.totalMs)} of ${f.module || 'study'}. lovely work.`;
     $('btn-onward').textContent = `fly onward from ${f.to.n}`;
+    $('ld-fact').hidden = !f.to.fact;
+    $('ld-fact').replaceChildren(el('b', null, 'did you know? '), document.createTextNode(f.to.fact));
     // badges this landing earned: each one opens it in the stats tab
     const nb = f.newBadges || [];
     $('ld-badge').hidden = !nb.length;
@@ -1444,6 +1633,52 @@ function renderNear() {
 }
 $('btn-near').addEventListener('click', openNear);
 $('btn-near-close').addEventListener('click', closeNear);
+
+// ── Fun facts ──
+// Every city has a fact (CITY_FACTS). With the "fun facts" toggle on (remembered per
+// device), hovering a city (mouse) or tapping one (touch) shows its fact in a bubble that
+// follows the city as the globe turns; a tap still picks the city as usual. A pass tapped in
+// the passes tab shows its destination's fact the same way, toggle or not. The landed card,
+// the map's city details and the stats tab show facts too.
+const FACTS_KEY = 'factsOn';
+let factsOn = false;
+try { factsOn = localStorage.getItem(FACTS_KEY) === '1'; } catch(e) {}
+let factTap = null;              // the city last tapped on a touch screen (no hover there)
+let factShown = null, factW = 0, factH = 0;
+const factEl = $('fact-bubble'), btnFacts = $('btn-facts');
+function showFactsToggle() {
+  btnFacts.setAttribute('aria-pressed', String(factsOn));
+  btnFacts.hidden = activeView === 'map';   // the map tab shows facts in its own city details
+}
+btnFacts.addEventListener('click', () => {
+  factsOn = !factsOn; factTap = null;
+  try { localStorage.setItem(FACTS_KEY, factsOn ? '1' : '0'); } catch(e) {}
+  showFactsToggle();
+});
+function factCity() {
+  if (activeView === 'map') return null;
+  if (factsOn && (hoverCity || factTap)) return hoverCity || factTap;
+  if (activeView === 'passes' && viewRoute) return viewRoute.to;
+  return null;
+}
+// Every frame: keep the bubble beside its city, clear of the panel and the screen edges.
+function placeFact() {
+  const c = factCity(), p = c && c.fact ? projectLL(c.lat, c.lng) : null;
+  if (!p || !p.vis) { if (factShown) { factEl.hidden = true; factShown = null; } return; }
+  if (factShown !== c) {
+    $('fact-city').textContent = c.n; $('fact-text').textContent = c.fact;
+    factEl.hidden = false; factShown = c;
+    factW = factEl.offsetWidth; factH = factEl.offsetHeight;
+  }
+  const pr = $('panel').getBoundingClientRect(), docked = panelDocked();
+  const minX = docked ? 8 : pr.right + 10, maxY = docked ? pr.top - 8 : H - 8;
+  let x = p.sx + 14, y = p.sy - factH - 12;                  // above and to the right of the city
+  if (x + factW > W - 8) x = p.sx - 14 - factW;              // no room on the right: flip left
+  if (y < 64) y = p.sy + 14;                                 // no room above (the pill): go below
+  x = clamp(x, minX, Math.max(minX, W - 8 - factW));
+  y = clamp(y, 8, Math.max(8, maxY - factH));
+  factEl.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
+}
 
 $('btn-swap').addEventListener('click', () => {
   [sel.from, sel.to] = [sel.to, sel.from];
@@ -1746,6 +1981,7 @@ function showView(name) {
   for (const v of ['fly', 'passes', 'map', 'stats']) $('view-' + v).hidden = v !== name;
   document.body.classList.toggle('on-fly', name === 'fly');
   if (name !== 'passes') viewRoute = null;
+  factTap = null; showFactsToggle();
   updateDock();
   closeAC();
   if (name === 'passes') renderHistory();
@@ -2565,7 +2801,10 @@ function showMapDetail() {
   const words = el('div'); words.append(title, sub);
   head.append(words, close);
   const dl = el('dl', 'map-stats'); dl.append(...cells);
-  mapEls.detail.replaceChildren(head, dl);
+  const fc = s.kind === 'route' ? s.r.to : s.e.c;   // a route shows its destination's fact
+  const fact = el('p', 'map-detail-fact');
+  fact.append(el('b', null, s.kind === 'route' ? `${fc.n}: ` : 'did you know? '), document.createTextNode(fc.fact));
+  mapEls.detail.replaceChildren(head, dl, ...(fc.fact ? [fact] : []));
 }
 
 // ── Stats tab ─────────────────────────────────────────────
@@ -2670,7 +2909,7 @@ function badgeProgress(b, v) {
 }
 
 // ── Rendering ──
-let statsRange = 'all', statsRecs = [];
+let statsRange = 'all', statsRecs = [], statsFactI = null;   // statsFactI: which travel fact the places card shows
 const statsBody = $('stats-body');
 async function renderStats() {
   let h;
@@ -2758,7 +2997,19 @@ function drawStats() {
       conts.append(c);
     }
     const cities = new Set(landed.map(r => r.to.n)).size;
-    out.push(section('places', el('p', 'stat-line', `${t.countries} countr${t.countries === 1 ? 'y' : 'ies'} and ${cities} cit${cities === 1 ? 'y' : 'ies'} on ${seen.size} of 6 continents`), conts));
+    // a fun fact from somewhere she's landed: a new one each day; tap it for another
+    const been = [...new Set(landed.map(r => r.to))].filter(c => c.fact).sort((a, b) => a.n.localeCompare(b.n));
+    const extra = [];
+    if (been.length) {
+      if (statsFactI == null) statsFactI = today % been.length;
+      const c = been[statsFactI % been.length];
+      const card = el('button', 'stat-fact');
+      card.type = 'button'; card.title = 'another one';
+      card.append(el('span', 'stat-fact-label', `from your travels: ${c.n}`), el('span', 'stat-fact-text', c.fact));
+      card.addEventListener('click', () => { statsFactI = (statsFactI + 1) % been.length; drawStats(); });
+      extra.push(card);
+    }
+    out.push(section('places', el('p', 'stat-line', `${t.countries} countr${t.countries === 1 ? 'y' : 'ies'} and ${cities} cit${cities === 1 ? 'y' : 'ies'} on ${seen.size} of 6 continents`), conts, ...extra));
   }
 
   // streaks and the study calendar (all time)
@@ -2840,12 +3091,14 @@ function loop(t) {
     else if (sel.from && sel.to && sel.from !== sel.to) drawRoute(sel.from, sel.to, 0, false);
     drawCities();
   }
+  placeFact();
   updateHud(now);
   requestAnimationFrame(loop);
 }
 window.addEventListener('resize', resize);
 document.body.classList.add('on-fly');
 resize();
+showFactsToggle();
 renderState();
 restoreFlight();   // pick up a flight that was in the air before a refresh
 dbReady.then(DB => DB.loadFlights()).then(setHereFrom).catch(e => console.error(e));   // where she last landed

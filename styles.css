@@ -116,6 +116,39 @@ body:not(.on-fly) .pill { opacity: 0; }
   .recentre { left: calc(var(--safe-l) + 12px); bottom: calc(var(--panel-h, 0px) + 12px); }
 }
 
+/* ── fun facts: toggle (bottom right) and the bubble beside a city ── */
+.facts-toggle {
+  position: fixed; z-index: 3;
+  right: calc(env(safe-area-inset-right, 0px) + var(--edge)); bottom: calc(var(--safe-b) + var(--edge));
+  display: inline-flex; align-items: center; gap: 7px;
+  height: 42px; padding: 0 16px 0 13px;
+  border-radius: var(--r-pill);
+  background: var(--glass-strong);
+  -webkit-backdrop-filter: blur(22px) saturate(1.4); backdrop-filter: blur(22px) saturate(1.4);
+  border: 1px solid var(--glass-edge); box-shadow: var(--shadow);
+  font: 500 var(--t-sm) var(--font-round); color: var(--ink-2);
+  transition: background .15s, color .15s, border-color .15s;
+}
+.facts-toggle span { filter: grayscale(1); opacity: .7; transition: filter .15s, opacity .15s; }
+.facts-toggle:hover { color: var(--ink); background: rgba(30, 46, 78, .9); }
+.facts-toggle[aria-pressed="true"] { color: var(--amber); border-color: rgba(255, 189, 90, .45); }
+.facts-toggle[aria-pressed="true"] span { filter: none; opacity: 1; }
+@media (max-width: 699px) {
+  .facts-toggle { right: 12px; bottom: calc(var(--panel-h, 0px) + 12px); }
+}
+.fact-bubble {
+  position: fixed; z-index: 3; left: 0; top: 0;
+  max-width: 250px; padding: 10px 13px;
+  border-radius: 14px;
+  background: var(--glass-strong);
+  -webkit-backdrop-filter: blur(22px) saturate(1.4); backdrop-filter: blur(22px) saturate(1.4);
+  border: 1px solid rgba(255, 189, 90, .3); box-shadow: var(--shadow);
+  font-size: 13px; line-height: 1.4; color: var(--ink-2);
+  pointer-events: none;
+  animation: fade .2s ease;
+}
+.fact-bubble b { display: block; margin-bottom: 2px; font: 600 var(--t-sm) var(--font-round); color: var(--amber); }
+
 /* ── panel (sidebar on wide screens, bottom sheet on narrow) ── */
 .panel {
   position: fixed; z-index: 2;
@@ -707,3 +740,14 @@ button.mod-bar:hover { background: var(--field); }
   100% { box-shadow: 0 0 0 0 rgba(255, 189, 90, 0); transform: none; }
 }
 @media (prefers-reduced-motion: reduce) { .badge.flash { animation: none; box-shadow: 0 0 0 2px var(--amber); } }
+
+/* fun facts inside the panel: landed card, map city details, stats */
+.landed-fact, .map-detail-fact { margin-top: 10px; padding: 10px 12px; border-radius: 12px; background: rgba(255, 189, 90, .08); font-size: 13px; line-height: 1.45; color: var(--ink-2); }
+.landed-fact b, .map-detail-fact b { color: var(--amber); font-weight: 600; }
+.stat-fact {
+  display: flex; flex-direction: column; gap: 3px; width: 100%; margin-top: 12px; padding: 10px 12px; text-align: left;
+  border-radius: 12px; background: rgba(255, 189, 90, .08); border: 1px solid transparent; transition: border-color .15s;
+}
+.stat-fact:hover { border-color: rgba(255, 189, 90, .3); }
+.stat-fact-label { font: 600 var(--t-xs) var(--font-round); color: var(--amber); }
+.stat-fact-text { font-size: 13px; line-height: 1.45; color: var(--ink-2); }
