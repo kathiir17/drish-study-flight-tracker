@@ -145,6 +145,59 @@ split into 4a (map) and 4b (stats), pushed separately.
   2026-11-15, so the "before modules" case is gone everywhere. badges count all time and
   open from the landed card. distance badges picked around her 29,572 km at the time (next: kangaroo route 33,980, satellite height 35,786, around the world 40,075).
 
+## phase 5 — two pilots (planned 30 nov 2026, not started)
+
+kdot joins as a second pilot alongside drish: own flights, stats, modules and plane, and
+each sees the other. drish has agreed.
+
+### decisions made
+
+- **honour system, no sign-in.** each device remembers who's flying. kdot and drish never
+  share a device, so no quick switcher is needed.
+- **her data stays put.** her flights and modules are never moved or rewritten. new optional
+  field `pilot` ("drish" | "kathiir") on `flights` and `modules`; a doc without it is
+  drish's. rules updated and published first, as always.
+- **her app looks unchanged.** a device that has been used before (has saved prefs) is
+  assumed to be drish's and never shows the picker; only a fresh device asks.
+- **planes:** drish green, kdot red (exact red picked from side-by-side variants).
+- **see each other:** each other's stats, passes and map (drish / kathiir / both).
+- **the other plane is always visible:** flying along its route, or parked at their last
+  landed city when not flying; a marker on the globe's rim when it's round the back (tap
+  to turn there). a clear sign when the other takes off (pill + own chime + "while you
+  were away" note). she's agreed to this despite the clean-globe rule.
+- **mild competition**, scored on real study minutes only (never km: speed is a setting).
+  apple-watch-style weekly duel with a daily cap, so one huge cram day can't win the week.
+  warm nudges, never shaming; shared goals to balance it; a way to hide the scoreboard.
+- **a crash never ends a flight.** near misses / crashes are a fun moment and a badge only,
+  and are saved when they happen (saved flights don't record speed changes, so positions
+  can't be rebuilt later).
+- **not doing:** real sign-in, app blocking / live activities (native only), leagues.
+
+### sessions (session = build → check locally → fix → push; times from past commits)
+
+1. **two pilots** (1.5–2.5 h, likely 2 pushes). rules (`pilot` field) → picker / device
+   default → every view filtered by pilot (stats, badges, streaks, passes, map, replay,
+   here, suggestions, landed-badge check, modules) → plane colour → tests proving her view
+   is unchanged and each filter test fails when broken. trap: `seq` must still be counted
+   across ALL flights. delete shows only on your own passes. bring: kdot's module list.
+2. **2026 study passport / year in review** (1–1.5 h). flighty-style: hours, top module,
+   furthest flight, most-visited city, both of you side by side, replay of the year,
+   country stamps. wanted before new year.
+3. **each other's stats** (1–1.5 h). drish / kathiir / both switcher, weekly duel with
+   daily cap + crown for last week's winner, shared streak (both studied that day).
+4. **live planes** (1.5–2.5 h). `live/{pilot}` doc = route, start, speed, paused (written
+   only on takeoff / speed / pause / land / stop; the other device computes the position
+   from the clock). rules: the one editable doc. listener, parked plane, rim marker,
+   takeoff alert, hide after expected landing if a stop never arrived. final check needs
+   both flying at once.
+5. **fun layer** (3–5 h, split up): near misses (~100 km) and crashes (a few km) + formation
+   flying (~1 h); flying together: one starts, the other joins, shared pass in seats
+   14a/14b, if one stops the other flies on (~1.5–2 h); kudos 👏 / short notes on passes,
+   textContent only, rules change (~45 min); claiming cities, strava "local legend" style:
+   most landings owns it, map tab only (~45 min). optional: cabin sound (also unblocks the
+   parked lock-screen idea), breaks as "meal service", frequent-flyer tiers, weekly joint
+   quests and a nudge button (duolingo).
+
 ## parked (don't start without kdot's go-ahead)
 
 - **plane-down view.** the "centre the globe on a lat/lng" maths is now solved and tested
