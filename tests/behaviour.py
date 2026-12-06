@@ -1,6 +1,7 @@
 # Behaviour tests in WebKit with a fake database (live data never touched).
-import sys
+import sys, json
 from playwright.sync_api import sync_playwright
+import quiet  # noqa: F401  (mutes the chimes)
 
 BASE = "http://127.0.0.1:8765/"
 FAKE_DB = """
@@ -16,7 +17,8 @@ window.DB = {
   addFlight: async f => { window.__saved.push(f); return f.id; },
   deleteFlight: async id => { window.__deleted.push(id); const i = flights.findIndex(f=>f.id===id); if (i>=0) flights.splice(i,1); },
   loadModules: async () => [...(window.__modules || ['anatomy revision'])],
-  addModule: async n => { (window.__added = window.__added || []).push(n); return n; },
+  addModule: async (n, p) => { (window.__added = window.__added || []).push(n); (window.__addedPilot = window.__addedPilot || []).push(p ?? null); return n; },
+  saveProgress: async p => { (window.__progress = window.__progress || []).push(JSON.parse(JSON.stringify(p))); },
 };
 window.dispatchEvent(new Event('db-ready'));
 """
@@ -1088,6 +1090,140 @@ with sync_playwright() as p:
       launchStreak(performance.now(), true); nextComet = nextShooting = 1;   // overdue
       await new Promise(r => setTimeout(r, 300)); return skyStreaks.length; })()""")
     ok(calm == 0, f"reduced motion: no comets or shooting stars ({calm})")
+    ok(not errs, "no console errors: " + str(errs))
+    ctx.close()
+
+    # ── two pilots ────────────────────────────────────────
+    # kdot's flight (newest seq, a city she's never been to, this week) and modules mixed in:
+    # her view must never show them; his must show only his. tests/her_view.py compares her
+    # whole view with the app before two pilots.
+    KDOT_DATA = """
+      window.__extra = [{id:'k1', seq:50, from:'tokyo', to:'seoul', km:1160, dur:'1h 30m', realDur:null,
+        date:'05/12/2026', flightMin:90, realMin:90, startedAt:'2026-12-05T09:00:00Z', endedAt:'2026-12-05T10:30:00Z',
+        module:'ethics', pilot:'kathiir'}];
+      window.__modules = [{name:'anatomy revision', pilot:null}, {name:'fsa drills', pilot:'kathiir'}];
+    """
+    def fly_route(page, a, z, module=None):
+        page.evaluate(f"sel.from = findCity('{a}'); sel.to = findCity('{z}'); renderState(); chooseModule({json.dumps(module)})")
+        page.click("[data-speed='1']")
+        fly_click(page); page.wait_for_timeout(300)
+    def progress(page): return page.evaluate("window.__progress || []")
+
+    print("two pilots: drish's device sees none of kdot's")
+    ctx, page, errs = new_page(b, viewport={"width": 1440, "height": 900})
+    page.add_init_script(KDOT_DATA)
+    page.goto(BASE); page.wait_for_timeout(1500)
+    ok(page.evaluate("pilot()") == "drish" and page.evaluate("localStorage.getItem('pilot')") is None, "a device with no setting is drish's, and nothing is stored for it")
+    ok(page.evaluate("here && here.n") == "paris" and "seoul" not in page.evaluate("[...landedIn]"), "you're here / visited come from her flights only (not kdot's newer one)")
+    ok(page.evaluate("recentLegs.some(l => l.some(c => c.n === 'tokyo' || c.n === 'seoul'))") is False, "her recent-flights glow never includes kdot's")
+    page.click(".tab[data-view=passes]"); page.wait_for_timeout(1200)
+    ok(page.locator("#hist-list [data-id='k1']").count() == 0 and "seoul" not in page.inner_text("#view-passes"), "her passes: no kdot flight")
+    page.click(".tab[data-view=map]"); page.wait_for_timeout(800)
+    ok(not any(f[1] == "seoul" for f in page.evaluate("mapState.all.map(f => [f.from.n, f.to.n])")), "her map: no kdot route")
+    page.click(".tab[data-view=stats]"); page.wait_for_timeout(800)
+    st = page.inner_text("#view-stats")
+    ok("ethics" not in st and "seoul" not in st and "tokyo" not in st, "her stats: no kdot module, flight or city")
+    ok(page.inner_text("#app-version").startswith("version ") and "kdot" not in page.inner_text("#app-version"), "her version line is unchanged (no pilot shown)")
+    page.click(".tab[data-view=fly]")
+    page.evaluate("openModuleMenu(false)"); page.wait_for_timeout(400)
+    ml = page.inner_text("#module-list")
+    ok("cardiology" in ml and "anatomy revision" in ml and "fsa drills" not in ml and "quantitative methods" not in ml, "her module list: hers + her own added, none of kdot's")
+    page.evaluate("closeModuleMenu()")
+    fly_route(page, "london", "tokyo", "cardiology")
+    page.click("#btn-pause"); page.wait_for_timeout(200); page.click("#btn-pause")
+    page.click("[data-speed='10000']"); page.wait_for_timeout(6000)
+    saved = page.evaluate("window.__saved")
+    ok(len(saved) == 1 and "pilot" not in saved[0], "her landed flight is saved with no pilot field " + str(saved and sorted(saved[0].keys())))
+    ok(saved and saved[0]["seq"] == 51, f"seq still counts everyone's flights (kdot's newest is 50 → {saved and saved[0]['seq']})")
+    ok(progress(page) == [], "her flights never write study-time progress")
+    # her device: the hidden switch needs 5 quick taps, and "no" changes nothing
+    page.click(".tab[data-view=stats]"); page.wait_for_timeout(500)
+    quiet_taps = []
+    for _ in range(4):   # tapped from script, so a box that wrongly opened can't block the next tap
+        page.evaluate("document.getElementById('app-version').click()"); quiet_taps.append(page.is_hidden("#confirm"))
+    ok(all(quiet_taps), f"1 to 4 taps on the version line: nothing happens after any of them {quiet_taps}")
+    page.click("#app-version"); page.wait_for_timeout(200)
+    ok(page.is_visible("#confirm") and "kdot" in page.inner_text("#confirm"), "5 taps: asks to switch this device to kdot")
+    page.click("#confirm-no"); page.wait_for_timeout(200)
+    ok(page.evaluate("pilot()") == "drish" and page.evaluate("localStorage.getItem('pilot')") is None, "answering no leaves her device as it was")
+    ok(not errs, "no console errors: " + str(errs))
+    ctx.close()
+
+    print("two pilots: an in-progress flight from before two pilots stays drish's")
+    ctx, page, errs = new_page(b, viewport={"width": 1440, "height": 900})
+    page.add_init_script("""if (!sessionStorage.getItem('seeded')) { sessionStorage.setItem('seeded', '1');
+      localStorage.setItem('activeFlight', JSON.stringify({v:1, model:2, id:'old1', from:'london', to:'paris', module:'akt',
+        startT:Date.now()-60000, virtMs:60000, lastT:Date.now(), speed:1, sped:false, paused:false, pausedAt:null, pausedMs:0})); }""")
+    page.goto(BASE); page.wait_for_timeout(1200)
+    ok(page.evaluate("flight && flight.pilot") == "drish", "an old in-progress flight (no pilot saved) resumes as drish's")
+    ok(progress(page) == [], "and writes no progress")
+    ok(not errs, "no console errors: " + str(errs))
+    ctx.close()
+
+    print("two pilots: kdot's device")
+    ctx, page, errs = new_page(b, viewport={"width": 1440, "height": 900})
+    page.add_init_script(KDOT_DATA)
+    page.goto(BASE + "?pilot=kathiir"); page.wait_for_timeout(1500)
+    ok(page.evaluate("pilot()") == "kathiir" and page.evaluate("localStorage.getItem('pilot')") == "kathiir", "?pilot=kathiir makes this device kdot's and remembers it")
+    ok(page.evaluate("location.search") == "", "the link is tidied out of the address bar")
+    ok(page.evaluate("here && here.n") == "seoul", "his 'you're here' is his own last landing")
+    page.click(".tab[data-view=passes]"); page.wait_for_timeout(1200)
+    ok(page.locator("#hist-list [data-id]").count() == 1 and page.locator("#hist-list [data-id='k1']").count() == 1, "his passes: only his flight")
+    page.click(".tab[data-view=stats]"); page.wait_for_timeout(800)
+    ok("cardiology" not in page.inner_text("#view-stats") and "ethics" in page.inner_text("#view-stats"), "his stats: his modules only")
+    ok(page.inner_text("#app-version").endswith("· kdot"), "his version line says kdot")
+    page.click(".tab[data-view=fly]")
+    page.evaluate("openModuleMenu(false)"); page.wait_for_timeout(400)
+    ml = page.inner_text("#module-list")
+    ok("quantitative methods" in ml and "mock exam" in ml and "fsa drills" in ml and "cardiology" not in ml and "anatomy revision" not in ml,
+       "his module list: cfa topics, practice and his own added; none of hers")
+    page.fill("#module-new", "Kaplan  QBank"); page.press("#module-new", "Enter"); page.wait_for_timeout(300)
+    ok(page.evaluate("window.__addedPilot") == ["kathiir"] and page.evaluate("sel.module") == "kaplan qbank", "a module he adds is saved as his")
+
+    # study time so far reaches the dash before landing (progress/{flightId})
+    fly_route(page, "london", "tokyo", "economics")
+    pr = progress(page)
+    ok(len(pr) == 1 and pr[0]["state"] == "flying" and pr[0]["realMin"] == 0 and pr[0]["id"] == page.evaluate("flight.id"), "takeoff: progress written (flying, 0 min)")
+    ok(pr and pr[0]["module"] == "economics" and pr[0]["from"] == "london" and pr[0]["to"] == "tokyo", "progress carries route and module")
+    page.evaluate("flight.startT -= 11 * 60000; tick()")
+    ok(progress(page)[-1]["state"] == "flying" and progress(page)[-1]["realMin"] == 11, "every 10 minutes of study: progress updated (11 min)")
+    n = len(progress(page)); page.evaluate("tick()")
+    ok(len(progress(page)) == n, "not again until another 10 minutes")
+    page.evaluate("flight.startT -= 109 * 60000")    # 2 hours studied
+    page.click("#btn-pause"); page.wait_for_timeout(200)
+    ok(progress(page)[-1]["state"] == "paused" and progress(page)[-1]["realMin"] == 120, f"pause after 2 h: progress says paused, 120 min {progress(page)[-1]}")
+    page.evaluate("flight.pausedAt -= 24 * 3600000; flight.startT -= 24 * 3600000")    # paused for a day (it all happened a day earlier)
+    page.click("#btn-pause"); page.wait_for_timeout(200)
+    ok(progress(page)[-1]["state"] == "flying" and progress(page)[-1]["realMin"] == 120, "resume a day later: still 120 min (the pause isn't study time)")
+    page.evaluate("Object.defineProperty(document, 'hidden', { configurable: true, get: () => true }); flight.startT -= 5 * 60000; document.dispatchEvent(new Event('visibilitychange'))")
+    ok(progress(page)[-1]["realMin"] == 125, "going to the background: progress updated (125 min)")
+    page.evaluate("delete document.hidden")
+    # a flight keeps its pilot over a refresh even if the device's setting went
+    page.evaluate("localStorage.removeItem('pilot')")
+    page.reload(); page.wait_for_timeout(1500)
+    ok(page.evaluate("pilot()") == "drish" and page.evaluate("flight && flight.pilot") == "kathiir", "after a refresh the flight is still kdot's (it took off as his)")
+    page.evaluate("localStorage.setItem('pilot', 'kathiir')")
+    page.reload(); page.wait_for_timeout(1500)
+    page.click(".tab[data-view=stats]"); page.wait_for_timeout(300)
+    for _ in range(5): page.click("#app-version")
+    page.wait_for_timeout(200)
+    ok(page.is_hidden("#confirm") and "land or stop" in page.evaluate("pillTarget"), "no switching pilot mid-flight")
+    page.click(".tab[data-view=fly]")
+    page.click("#btn-stop"); page.click("#btn-stop"); page.wait_for_timeout(300)
+    ok(progress(page)[-1]["state"] == "stopped" and progress(page)[-1]["realMin"] == 120, "stop: his study time still counts (progress says stopped, 120 min: the 5 min above was only in memory, not saved, so the refresh dropped it)")
+    ok(page.evaluate("window.__saved") == [], "stop still saves no flight")
+    fly_route(page, "london", "paris", "ethics")
+    page.click("[data-speed='10000']"); page.wait_for_timeout(3000)
+    saved = page.evaluate("window.__saved")
+    ok(len(saved) == 1 and saved[0].get("pilot") == "kathiir" and saved[0]["seq"] == 51 and saved[0]["module"] == "ethics", "his landed flight is saved with pilot kathiir and seq over everyone's")
+    ok("realMin" in saved[0] and "startedAt" in saved[0], "and has realMin and startedAt (the dash needs them)")
+    ok(progress(page)[-1]["state"] == "landed" and progress(page)[-1]["id"] == saved[0]["id"], "landing: progress says landed")
+    page.click(".tab[data-view=stats]"); page.wait_for_timeout(300)
+    for _ in range(5): page.click("#app-version")
+    page.wait_for_timeout(200)
+    ok(page.is_visible("#confirm") and "drish" in page.inner_text("#confirm-yes"), "his device: 5 taps offers switching back to drish")
+    page.click("#confirm-yes"); page.wait_for_timeout(1500)
+    ok(page.evaluate("pilot()") == "drish" and page.evaluate("localStorage.getItem('pilot')") is None, "switching back to drish removes the setting")
     ok(not errs, "no console errors: " + str(errs))
     ctx.close()
     b.close()

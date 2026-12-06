@@ -30,10 +30,23 @@ The filename must stay `index.html` for Pages to serve it.
   uploads it later.
 - Firebase Firestore, project `drish-flight-study-tracker`, no auth.
 - Layout: `flights/{id}` = `{seq, from, to, km, dur, realDur, date:"DD/MM/YYYY"}` plus
-  optional `module, flightMin, realMin, startedAt, endedAt` (see REVAMP.md phase 0).
+  optional `module, flightMin, realMin, startedAt, endedAt, pilot` (see REVAMP.md phase 0).
   `seq` increases (oldest = 1); list shows highest first. No cap. The flight's own id is
   the doc id, so a duplicate save (two tabs) is refused rather than doubled.
-  `modules/{name}` = `{name}`, id = name.
+  `modules/{name}` = `{name}`, id = name (drish's); `modules/kathiir:{name}` =
+  `{name, pilot:"kathiir"}` (kdot's).
+  `progress/{flightId}` = `{pilot, from, to, module?, startedAt, realMin, state, updatedAt}`:
+  kdot's study time so far on a flight in the air, for his dash; the one updatable doc.
+- Two pilots (app.js "Pilots", REVAMP.md phase 5): drish and kdot. `pilot` is only ever
+  "kathiir"; NO `pilot` = drish (all her data, and everything she saves: never add it to
+  hers). Every device is drish's unless switched by `?pilot=kathiir` (`?pilot=drish` back) or
+  5 taps on the stats version line; localStorage `pilot` exists only on kdot's devices. Every
+  view reads `loadMine()` (the device pilot's flights), never `DB.loadFlights()`, except `seq`,
+  which counts everyone's. A flight keeps the pilot it took off with. Her app must look and
+  behave exactly as before: `tests/her_view.py` (run `old` on the previous commit and `new` on
+  this one; only `saved_seq` may differ). kdot's dash (`~/code/kdot-hub`, docs/cfa-brief.md)
+  reads his flights and `progress`: never rename or remove fields it uses (REVAMP.md
+  "kdot's dash reads kdot's flights").
 - Rules live in `firestore.rules`, applied by pasting into the Firebase console
   (Firestore → Rules → Publish). Anyone can read, add a well-formed flight/module, or
   delete a flight; nothing can be edited. The rules whitelist exact fields and limits:
@@ -131,13 +144,15 @@ The filename must stay `index.html` for Pages to serve it.
   given modules (akt/osce alternating) and minutes from their `dur` on 2026-11-15 with the
   admin key (backup: ~/code/drish-backups/). There is no "before modules" case any more;
   a flight with no `module` is uncategorised.
-- Modules: her list is `MODULE_GROUPS` in app.js (year 4/5 modules a–c, year 6, cpp, exam prep);
-  ones she adds go to `modules/{name}` ("your modules"). The plan card's module row opens
+- Modules: her list is `DRISH_MODULES` in app.js (year 4/5 modules a–c, year 6, cpp, exam prep),
+  kdot's `KDOT_MODULES` (cfa level 1 topics + practice); `MODULE_GROUPS` = the device pilot's.
+  Ones they add go to `modules/` ("your modules", per pilot). The plan card's module row opens
   a picker below the sidebar (above the panel on iPhone). Flying with none shows a
   warning: yes = fly uncategorised (no `module` field saved), no = open the picker and
   take off on pick. The chosen module stays selected between flights (not across reloads).
 - Chimes (Web Audio, synthesised): takeoff, halfway, landing, break, resume. None at
-  25/75%. Audio unlocks on first tap (iOS silent-buffer trick).
+  25/75%. Audio unlocks on first tap (iOS silent-buffer trick). Tests are silent
+  (`tests/quiet.py`, imported by every test script: kdot may be listening to music).
 - History is saved only on landing, not on stop.
 - Voice: everything lowercase, dark navy palette, warm and encouraging.
 

@@ -6,9 +6,13 @@
 //
 // Firestore layout (see firestore.rules for who may write what):
 //   flights/{id}   { seq, from, to, km, dur, realDur, date:"DD/MM/YYYY" }
-//                  + optional { module, flightMin, realMin, startedAt, endedAt }
+//                  + optional { module, flightMin, realMin, startedAt, endedAt, pilot }
 //   seq increases with each flight (oldest = 1), so newest-first = highest seq first.
-//   modules/{name} { name }
+//   modules/{name} { name }                                  (drish's)
+//   modules/kathiir:{name} { name, pilot: "kathiir" }       (kdot's)
+//   progress/{flightId} { pilot, from, to, module?, startedAt, realMin, state, updatedAt }
+//     kdot's study time so far on a flight in the air (his dash reads it); kdot's only.
+// Two pilots: `pilot` is only ever "kathiir"; no `pilot` = drish (all her data).
 //
 // Offline: Firestore keeps a copy of the data on the device (IndexedDB). A flight
 // saved with no connection is stored locally straight away and uploaded
@@ -35,7 +39,8 @@ const db = initializeFirestore(initializeApp(firebaseConfig), {
 });
 const flights = collection(db, "flights");
 const modules = collection(db, "modules");
-const OPTIONAL_FIELDS = ["module", "flightMin", "realMin", "startedAt", "endedAt"];
+const progress = collection(db, "progress");
+const OPTIONAL_FIELDS = ["module", "flightMin", "realMin", "startedAt", "endedAt", "pilot"];
 
 // Firestore's write promises only resolve once the SERVER confirms. With no connection
 // (or a stalled one) they can wait forever, so we never make the page wait on them:
@@ -79,27 +84,41 @@ async function deleteFlight(id) {
 }
 
 // ── Modules ───────────────────────────────────────────────
-// modules/{name} = { name }. The id IS the name, so the rules refuse a duplicate.
+// drish's: modules/{name} = { name }. kdot's: modules/kathiir:{name} = { name, pilot }.
+// The id comes from the name, so the rules refuse a duplicate.
 
-// All module names, alphabetical.
+// Every module as { name, pilot } (pilot null = drish's), alphabetical.
 async function loadModules() {
   const snap = await getDocs(modules);
-  return snap.docs.map(d => d.data().name).sort((a, b) => a.localeCompare(b));
+  return snap.docs.map(d => ({ name: d.data().name, pilot: d.data().pilot || null }))
+    .sort((a, b) => a.name.localeCompare(b.name));
 }
 
-// Add a module (lowercased, trimmed). Resolves to the stored name; adding one that
-// already exists just returns it. Throws on an invalid name.
-async function addModule(name) {
+// Add a module (lowercased, trimmed) for `pilot` ("kathiir", or null/undefined = drish).
+// Resolves to the stored name; adding one that already exists just returns it.
+// Throws on an invalid name.
+async function addModule(name, pilot) {
   const n = String(name).trim().toLowerCase().replace(/\s+/g, " ");
   // "/" can't be in a document id; "." / ".." and "__x__" are reserved by Firestore.
   if (!n || n.length > 40 || n.includes("/") || n === "." || n === ".." || /^__.*__$/.test(n)) {
     throw new Error("invalid module name");
   }
-  const ref = doc(modules, n);
+  const kdot = pilot === "kathiir";
+  const ref = doc(modules, kdot ? "kathiir:" + n : n);
   if ((await getDoc(ref)).exists()) return n;
-  await settle(setDoc(ref, { name: n }), "Module upload failed");
+  await settle(setDoc(ref, kdot ? { name: n, pilot: "kathiir" } : { name: n }), "Module upload failed");
   return n;
 }
 
-window.DB = { loadFlights, addFlight, deleteFlight, loadModules, addModule };
+// ── Progress (kdot's flights only) ────────────────────────
+// p = { id, from, to, module, startedAt (Date), realMin, state }. One doc per flight, replaced
+// on each write (the rules keep its pilot, route and start fixed). Never waits more than 3 s.
+async function saveProgress(p) {
+  const data = { pilot: "kathiir", from: p.from, to: p.to, startedAt: p.startedAt,
+                 realMin: p.realMin, state: p.state, updatedAt: new Date() };
+  if (p.module) data.module = p.module;
+  await settle(setDoc(doc(progress, p.id), data), "Progress upload failed");
+}
+
+window.DB = { loadFlights, addFlight, deleteFlight, loadModules, addModule, saveProgress };
 window.dispatchEvent(new Event("db-ready"));

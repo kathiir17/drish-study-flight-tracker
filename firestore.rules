@@ -8,6 +8,11 @@ rules_version = '2';
 //     Nobody can edit a flight.
 //   • Anyone can read modules or add a correctly-shaped one. Modules can't be edited or
 //     deleted. A module's document id is its name, so duplicates are refused.
+//   • progress/{flightId}: kdot's study time so far on a flight that hasn't landed yet (his
+//     dash reads it). Anyone can read; only a kdot ("kathiir") doc can be added or updated, and
+//     an update can't change whose flight it is, its route or its start. Never deleted.
+//   • Two pilots: a flight or module with pilot "kathiir" is kdot's; one without `pilot` is
+//     Drish's (all her old data, and everything she saves). "kathiir" is the only value allowed.
 //   • Everything else is denied. Only the project owner (Firebase console / admin key)
 //     bypasses these rules.
 //
@@ -24,7 +29,7 @@ service cloud.firestore {
 
     function validFlight(d) {
       return d.keys().hasOnly(['seq', 'from', 'to', 'km', 'dur', 'realDur', 'date',
-                               'module', 'flightMin', 'realMin', 'startedAt', 'endedAt'])
+                               'module', 'flightMin', 'realMin', 'startedAt', 'endedAt', 'pilot'])
           && d.keys().hasAll(['seq', 'from', 'to', 'km', 'dur', 'realDur', 'date'])
 
           // original fields (unchanged)
@@ -46,13 +51,30 @@ service cloud.firestore {
                                       && d.get('realMin', 0) >= 0 && d.get('realMin', 0) <= 3000)
           && optional(d, 'startedAt', d.get('startedAt', null) is timestamp)
           && optional(d, 'endedAt',   d.get('endedAt', null) is timestamp)
-          && (!('startedAt' in d) || !('endedAt' in d) || d.endedAt >= d.startedAt);
+          && (!('startedAt' in d) || !('endedAt' in d) || d.endedAt >= d.startedAt)
+
+          // two pilots (optional): absent = drish
+          && optional(d, 'pilot',     d.get('pilot', '') == 'kathiir');
     }
 
+    // drish's: { name }, id = name.   kdot's: { name, pilot: "kathiir" }, id = "kathiir:" + name.
     function validModule(id, d) {
-      return d.keys().hasOnly(['name']) && d.keys().hasAll(['name'])
+      return d.keys().hasOnly(['name', 'pilot']) && d.keys().hasAll(['name'])
           && d.name is string && d.name.size() >= 1 && d.name.size() <= 40
-          && id == d.name;
+          && (('pilot' in d) ? (d.pilot == 'kathiir' && id == 'kathiir:' + d.name) : id == d.name);
+    }
+
+    function validProgress(d) {
+      return d.keys().hasOnly(['pilot', 'from', 'to', 'module', 'startedAt', 'realMin', 'state', 'updatedAt'])
+          && d.keys().hasAll(['pilot', 'from', 'to', 'startedAt', 'realMin', 'state', 'updatedAt'])
+          && d.pilot == 'kathiir'
+          && d.from is string && d.from.size() >= 1 && d.from.size() <= 40
+          && d.to is string && d.to.size() >= 1 && d.to.size() <= 40
+          && optional(d, 'module', d.get('module', '') is string
+                                   && d.get('module', '').size() >= 1 && d.get('module', '').size() <= 40)
+          && d.startedAt is timestamp && d.updatedAt is timestamp
+          && d.realMin is int && d.realMin >= 0 && d.realMin <= 3000
+          && d.state in ['flying', 'paused', 'stopped', 'landed'];
     }
 
     match /flights/{flightId} {
@@ -64,6 +86,15 @@ service cloud.firestore {
     match /modules/{moduleId} {
       allow read: if true;
       allow create: if validModule(moduleId, request.resource.data);
+    }
+    match /progress/{flightId} {
+      allow read: if true;
+      allow create: if validProgress(request.resource.data);
+      allow update: if validProgress(request.resource.data)
+                    && request.resource.data.pilot == resource.data.pilot
+                    && request.resource.data.from == resource.data.from
+                    && request.resource.data.to == resource.data.to
+                    && request.resource.data.startedAt == resource.data.startedAt;
     }
     // Everything else is denied by default.
   }

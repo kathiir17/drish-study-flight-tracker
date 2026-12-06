@@ -157,8 +157,11 @@ each sees the other. drish has agreed.
 - **her data stays put.** her flights and modules are never moved or rewritten. new optional
   field `pilot` ("drish" | "kathiir") on `flights` and `modules`; a doc without it is
   drish's. rules updated and published first, as always.
-- **her app looks unchanged.** a device that has been used before (has saved prefs) is
-  assumed to be drish's and never shows the picker; only a fresh device asks.
+- **her app looks unchanged.** ~~a fresh device asks~~ (changed 6 dec 2026: the app only saves
+  prefs when pomodoro settings change, so one of her devices could look fresh). **no picker at
+  all**: every device is drish's unless switched with the link `?pilot=kathiir` or 5 taps on the
+  stats version line (for home-screen apps, which keep their own storage). kdot's devices show
+  "· kdot" on that line. tests/her_view.py proves her whole view is the same as before.
 - **planes:** drish green, kdot red (exact red picked from side-by-side variants).
 - **see each other:** each other's stats, passes and map (drish / kathiir / both).
 - **the other plane is always visible:** flying along its route, or parked at their last
@@ -175,7 +178,9 @@ each sees the other. drish has agreed.
 
 ### sessions (session = build → check locally → fix → push; times from past commits)
 
-1. **two pilots** (1.5–2.5 h, likely 2 pushes). rules (`pilot` field) → picker / device
+1. **two pilots** — push 1 built 6 dec 2026 (pilot field, link + hidden switch, every view
+   filtered, kdot's modules, progress docs). push 2: red plane (variants side by side), tidy-ups.
+   was: (1.5–2.5 h, likely 2 pushes). rules (`pilot` field) → picker / device
    default → every view filtered by pilot (stats, badges, streaks, passes, map, replay,
    here, suggestions, landed-badge check, modules) → plane colour → tests proving her view
    is unchanged and each filter test fails when broken. trap: `seq` must still be counted
@@ -208,6 +213,15 @@ leave these true:
 
 - **every flight kdot flies carries `pilot: "kathiir"`.** the dash only reads those; a flight
   with no `pilot` is drish's and must stay that way (her data is never touched).
+- **study time counts before landing** (agreed 6 dec 2026): a 3 h flight paused after 2 h shows
+  2 h in the dash; a stopped flight's minutes count too (stop still saves no flight).
+  `progress/{flightId}` = `{pilot:"kathiir", from, to, module?, startedAt, realMin, state
+  ("flying" | "paused" | "stopped" | "landed"), updatedAt}`, kdot's flights only, written at
+  takeoff, pause, resume, stop and landing, every 10 min of study and when the app goes to the
+  background. realMin leaves pauses out (same as the landed flight's). the dash keeps one
+  session per flight id: it's made from `progress` and its minutes are updated as they grow
+  (topic and note kept). the landed flight's `realMin` is final. it's the only doc the rules let
+  anyone update (pilot, route and start fixed); never deleted.
 - **keep `realMin` and `startedAt` on every new flight** (real minutes studied, and takeoff
   time). the dash counts hours from `realMin` and puts them in weeks by `startedAt`.
 - **`module` is the subject**, free text as now. the dash matches module names to its own

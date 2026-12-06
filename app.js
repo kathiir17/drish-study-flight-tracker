@@ -1418,6 +1418,55 @@ function scheduleNotes(ac, type) {
   } catch(e) {}
 }
 
+// ── Pilots ────────────────────────────────────────────────
+// Two people fly: drish and kdot. There's no sign-in: each device remembers who flies on it
+// (localStorage 'pilot', only ever set on kdot's devices). EVERY device is drish's unless it
+// was switched to kdot, by opening the link ?pilot=kathiir (?pilot=drish switches back) or by
+// the hidden switch (tap the version line in stats 5 times; needed for home-screen apps, which
+// keep their own storage). Nothing about pilots ever shows on her devices.
+// In the database kdot's flights and modules carry pilot: "kathiir"; drish's never carry a
+// `pilot` field, so all her old data stays hers, untouched. Every view shows only the device
+// pilot's flights (`isMine`), except `seq`, which counts everyone's flights.
+const PILOT_KEY = 'pilot';
+let devicePilot = 'drish';
+try { if (localStorage.getItem(PILOT_KEY) === 'kathiir') devicePilot = 'kathiir'; } catch(e) {}
+function pilot() { return devicePilot; }
+function pilotOf(rec) { return rec && rec.pilot === 'kathiir' ? 'kathiir' : 'drish'; }   // no pilot = drish
+function isMine(rec) { return pilotOf(rec) === devicePilot; }
+function setDevicePilot(p) {
+  devicePilot = p === 'kathiir' ? 'kathiir' : 'drish';
+  try {
+    if (devicePilot === 'kathiir') localStorage.setItem(PILOT_KEY, 'kathiir');
+    else localStorage.removeItem(PILOT_KEY);   // drish's devices keep no trace of this
+  } catch(e) {}
+}
+(function pilotFromLink() {
+  const q = new URLSearchParams(location.search), p = q.get('pilot');
+  if (p !== 'kathiir' && p !== 'drish') return;
+  setDevicePilot(p);
+  q.delete('pilot');   // tidy the address bar (and a home-screen app added from here won't carry it)
+  const rest = q.toString();
+  try { history.replaceState(null, '', location.pathname + (rest ? '?' + rest : '') + location.hash); } catch(e) {}
+})();
+// The hidden switch: 5 taps on the version line within 3 s. Not while a flight is in the air
+// (a flight keeps the pilot it took off with). Switching reloads, so every view starts afresh.
+let pilotTaps = [];
+function versionTapped() {
+  const now = Date.now();
+  pilotTaps = [...pilotTaps.filter(t => now - t < 3000), now];
+  if (pilotTaps.length < 5) return;
+  pilotTaps = [];
+  if (flight && !flight.landed) { setPill('land or stop this flight before switching pilot.'); return; }
+  const other = devicePilot === 'kathiir' ? 'drish' : 'kathiir';
+  askConfirm('switch pilot', `this device flies as ${pilotName(devicePilot)}. switch it to ${pilotName(other)}?`,
+             'no, keep it', `yes, fly as ${pilotName(other)}`, yes => {
+    if (!yes) return;
+    setDevicePilot(other);
+    location.reload();
+  });
+}
+function pilotName(p) { return p === 'kathiir' ? 'kdot' : 'drish'; }
+
 // ── Pomodoro ──────────────────────────────────────────────
 // Runs on real wall-clock time from takeoff. The phase is worked out from the clock (not
 // by counting ticks), so it can't drift. Lengths are her choice (remembered on this
@@ -1510,7 +1559,7 @@ function persistFlight() {
   try {
     if (!flight || flight.landed) { localStorage.removeItem(ACTIVE_KEY); return; }
     localStorage.setItem(ACTIVE_KEY, JSON.stringify({
-      v:1, model:flight.model, id:flight.id, from:flight.from.n, to:flight.to.n, module:flight.module, startT:flight.startT,
+      v:1, model:flight.model, id:flight.id, pilot:flight.pilot, from:flight.from.n, to:flight.to.n, module:flight.module, startT:flight.startT,
       virtMs:flight.virtMs, lastT:flight.lastT, speed:flight.speed, sped:flight.sped,
       paused:flight.paused, pausedAt:flight.pausedAt, pausedMs:flight.pausedMs,
       pomoStart: pomo ? pomo.start : null,
@@ -1530,7 +1579,7 @@ function restoreFlight() {
 function startFlight(from, to, pomoMins) {
   stopFlight();
   const now = Date.now(), speed = selectedSpeed();
-  launch({ model:2, id:newFlightId(), from, to, module: sel.module, startT:now, virtMs:0, lastT:now, speed, sped: speed > 1,
+  launch({ model:2, id:newFlightId(), pilot: pilot(), from, to, module: sel.module, startT:now, virtMs:0, lastT:now, speed, sped: speed > 1,
            paused:false, pausedAt:null, pausedMs:0,
            pomoStart: pomoMins ? now : null,
            pomoFocus: pomoMins ? pomoMins.focus * 60000 : null,
@@ -1543,7 +1592,9 @@ function launch(s, restored) {
   // the old flat 900 km/h timing, so its progress doesn't jump when the app updates.
   const model = s.model === 2 ? 2 : 1;
   const prof = model === 2 ? buildProfile(km) : legacyProfile(km);
-  flight = { id:s.id, model, from:s.from, to:s.to, module:s.module || null, km, prof, totalMs:prof.totalMs,
+  // the pilot it took off with; a flight kept from before two pilots belongs to this device's pilot
+  const who = s.pilot === 'kathiir' || s.pilot === 'drish' ? s.pilot : pilot();
+  flight = { id:s.id, pilot:who, model, from:s.from, to:s.to, module:s.module || null, km, prof, totalMs:prof.totalMs,
              startT:s.startT, virtMs:s.virtMs, lastT:s.lastT, speed:s.speed, sped:!!s.sped,
              paused:!!s.paused, pausedAt:s.pausedAt ?? null, pausedMs:s.pausedMs || 0,
              landed:false, halfwayChimed:false };
@@ -1556,7 +1607,7 @@ function launch(s, restored) {
   sel.from = flight.from; sel.to = flight.to;
   chosenSpeed = flight.speed; showSpeed(chosenSpeed);
   persistFlight();
-  if (!restored) playChime('takeoff');
+  if (!restored) { playChime('takeoff'); reportProgress(flight, 'flying', 0); }
   showLivePass(!restored);   // takeoff: the boarding pass prints and tears; after a refresh it's just there
   frameRoute(flight.from, flight.to, flightState(now).frac);
   cam.lastInteract = performance.now();
@@ -1569,6 +1620,9 @@ function tick() {
   const now = Date.now();
   const virt = flightVirt(now);
   if (virt >= flight.totalMs) { land(); return; }
+  if (flight.pilot === 'kathiir' && activeMs(now) - (flight.reportedMs ?? -Infinity) >= PROGRESS_EVERY) {
+    reportProgress(flight, 'flying', activeMs(now));
+  }
   const p = virt / flight.totalMs;
   if (pomo) {
     const onBreak = pomoPhase(now).onBreak;
@@ -1586,6 +1640,7 @@ function land() {
   flight.activeMs = Math.max(0, (landT - flight.startT) - flight.pausedMs);   // real study time, pauses left out
   pomo = null;
   persistFlight(); // clears the stored in-progress flight
+  reportProgress(flight, 'landed', flight.activeMs);
   playChime('landing');
   landLivePass();
   here = flight.to; landedIn.add(flight.to.n);
@@ -1595,7 +1650,10 @@ function land() {
 }
 
 function stopFlight() {
-  if (flight && !flight.landed) dropLivePass();
+  if (flight && !flight.landed) {
+    reportProgress(flight, 'stopped', activeMs(Date.now()));   // kdot's study time still counts
+    dropLivePass();
+  }
   flight = null; pomo = null;
   persistFlight(); // clears the stored in-progress flight
   renderState();
@@ -1611,6 +1669,7 @@ function pauseFlight() {
   flight.virtMs = flightVirt(now); flight.lastT = now;
   flight.paused = true; flight.pausedAt = now;
   persistFlight();
+  reportProgress(flight, 'paused', activeMs(now));
   renderState();
 }
 function resumeFlight() {
@@ -1620,9 +1679,32 @@ function resumeFlight() {
   flight.paused = false; flight.pausedAt = null; flight.lastT = now;
   if (pomo) { pomo.start = now; pomo.onBreak = false; }
   persistFlight();
+  reportProgress(flight, 'flying', activeMs(now));
   renderState();
   tick();
 }
+
+// ── Study time so far (kdot's flights only) ───────────────
+// kdot's dash counts his study hours from his flights. So a long flight counts before it lands
+// (paused for a day, or stopped), his app also keeps progress/{flightId} up to date: at
+// takeoff, pause, resume, stop and landing, every 10 minutes of study, and when the app goes
+// to the background. realMin = real study time, pauses left out (same as a landed flight's).
+// Drish's flights never write this. Never awaited: the write settles in the background.
+const PROGRESS_EVERY = 10 * 60000;
+function reportProgress(f, state, realMs) {
+  if (!f || f.pilot !== 'kathiir') return;
+  f.reportedMs = realMs;
+  const p = { id: f.id, from: f.from.n, to: f.to.n, module: f.module || null, startedAt: new Date(f.startT),
+              realMin: Math.min(3000, Math.max(0, Math.round(realMs / 60000))), state };
+  dbReady.then(DB => DB.saveProgress && DB.saveProgress(p)).catch(e => console.error(e));
+}
+// going to the background (iOS may suspend the page for hours): send the time so far
+function reportOnHide() {
+  if (!document.hidden || !flight || flight.landed || flight.paused || flight.pilot !== 'kathiir') return;
+  const ms = activeMs(Date.now());
+  if (ms - (flight.reportedMs ?? -Infinity) >= 60000) reportProgress(flight, 'flying', ms);
+}
+document.addEventListener('visibilitychange', reportOnHide);
 
 speedBtns.forEach(b => b.addEventListener('click', () => {
   chosenSpeed = Number(b.dataset.speed); showSpeed(chosenSpeed);
@@ -1673,6 +1755,9 @@ window.addEventListener('focus', onReturn);
 // RULE: every release changes the version in index.html (all three ?v= tags; tests check).
 const APP_VERSION = ((document.querySelector('script[src*="app.js"]') || {}).src || '').match(/[?&]v=([\w.-]+)/)?.[1] || '';
 $('app-version').textContent = 'version ' + (APP_VERSION || 'unknown');   // stats tab: which version is this device running?
+// kdot's devices also say who they fly as (hers stay exactly as they were); 5 taps = switch pilot
+if (pilot() === 'kathiir') $('app-version').textContent += ' · ' + pilotName('kathiir');
+$('app-version').addEventListener('click', versionTapped);
 let updateCheckedAt = 0;
 function checkForUpdate() {
   if (!APP_VERSION || location.protocol === 'file:') return;
@@ -2189,9 +2274,10 @@ btnStop.addEventListener('click', () => {
 });
 
 // ── Modules ───────────────────────────────────────────────
-// Her module list lives here (grouped, like the cities); modules she adds go to the
-// database ("your modules"). A flight records the module's name; none = uncategorised.
-const MODULE_GROUPS = [
+// Each pilot's module list lives here (grouped, like the cities); modules they add go to the
+// database ("your modules", kept per pilot). A flight records the module's name; none =
+// uncategorised. Edit a list freely: kdot's dash matches names with its own lookup table.
+const DRISH_MODULES = [
   { label: 'year 4, module a', items: ['acute medicine', 'cardiology', 'endocrinology', 'respiratory'] },
   { label: 'year 4, module b', items: ['gastroenterology & hepatology', 'gastrointestinal surgery', 'rheumatology',
                                        'trauma & orthopaedics', 'peri-operative care & anaesthetics', 'vascular surgery'] },
@@ -2203,6 +2289,13 @@ const MODULE_GROUPS = [
   { label: 'cpp', items: ['uses of medicine', 'ethics and law'] },
   { label: 'exam prep', items: ['akt', 'osce'] },
 ];
+// kdot: cfa level 1 (2027 syllabus) and practice labels
+const KDOT_MODULES = [
+  { label: 'cfa level 1', items: ['quantitative methods', 'economics', 'corporate finance', 'financial statement analysis',
+                                  'equities', 'fixed income', 'derivatives', 'alternatives', 'portfolio management', 'ethics'] },
+  { label: 'practice', items: ['mixed questions', 'mock exam'] },
+];
+const MODULE_GROUPS = pilot() === 'kathiir' ? KDOT_MODULES : DRISH_MODULES;   // this device's pilot's
 const BUILT_IN_MODULES = new Set(MODULE_GROUPS.flatMap(g => g.items));
 let customModules = [];
 const moduleMenu = $('module-menu'), moduleList = $('module-list'), moduleSearch = $('module-search');
@@ -2212,7 +2305,10 @@ let flyAfterPick = false;   // the picker was opened from the "no module" warnin
 async function loadCustomModules() {
   try {
     const DB = await dbReady;
-    customModules = (await DB.loadModules()).filter(n => !BUILT_IN_MODULES.has(n));
+    customModules = (await DB.loadModules())
+      .map(m => typeof m === 'string' ? { name: m, pilot: null } : m)
+      .filter(m => isMine(m) && !BUILT_IN_MODULES.has(m.name))
+      .map(m => m.name);
     if (!moduleMenu.hidden) renderModuleList();
   } catch (e) { console.error(e); }
 }
@@ -2293,7 +2389,7 @@ $('module-add').addEventListener('submit', async e => {
   if (BUILT_IN_MODULES.has(name) || customModules.includes(name)) { chooseModule(name); return; }
   try {
     const DB = await dbReady;
-    const n = await DB.addModule(name);
+    const n = await DB.addModule(name, pilot() === 'kathiir' ? 'kathiir' : null);
     if (!customModules.includes(n)) customModules.push(n);
     customModules.sort((a, b) => a.localeCompare(b));
     chooseModule(n);
@@ -2383,6 +2479,11 @@ const dbReady = new Promise(res => {
   if (window.DB) res(window.DB);
   else window.addEventListener('db-ready', () => res(window.DB), { once: true });
 });
+// The device pilot's flights only (see "Pilots"). Every view uses this, never loadFlights.
+async function loadMine() {
+  const DB = await dbReady;
+  return (await DB.loadFlights()).filter(isMine);
+}
 function ddmmyyyy(d) {
   return String(d.getDate()).padStart(2,'0')+'/'+String(d.getMonth()+1).padStart(2,'0')+'/'+d.getFullYear();
 }
@@ -2395,10 +2496,11 @@ async function saveToHistory(f, landT) {
   savesRunning++;
   try {
     const DB = await dbReady;
-    const h = await DB.loadFlights();
+    const all = await DB.loadFlights();
+    const h = all.filter(x => pilotOf(x) === f.pilot);   // the badges compare this pilot's flights only
     const rec = {
       id: f.id,
-      seq: h.reduce((m,x) => Math.max(m, x.seq), 0) + 1,
+      seq: all.reduce((m,x) => Math.max(m, x.seq), 0) + 1,   // seq counts EVERYONE's flights
       from:f.from.n, to:f.to.n, km:Math.round(f.km),
       dur:formatDur(f.totalMs/3600000),
       realDur: f.sped ? formatDur(f.activeMs/3600000) : null,
@@ -2410,6 +2512,7 @@ async function saveToHistory(f, landT) {
       endedAt: new Date(landT),
       module: f.module || null          // no module = uncategorised (the field is simply left out)
     };
+    if (f.pilot === 'kathiir') rec.pilot = 'kathiir';   // drish's flights never carry a pilot field
     await DB.addFlight(rec);
     // any badges this landing earned show on the landed card
     try {
@@ -2702,8 +2805,7 @@ async function renderHistory() {
   const list = $('hist-list'), count = $('hist-count');
   let h;
   try {
-    const DB = await dbReady;
-    h = await DB.loadFlights();
+    h = await loadMine();
   } catch(e) {
     console.error(e);
     list.replaceChildren(el('p', 'hist-empty', 'couldn’t load your flights. check your connection and open this tab again.'));
@@ -2807,8 +2909,7 @@ const mapEls = {
 async function renderMap(face) {
   let h;
   try {
-    const DB = await dbReady;
-    h = await DB.loadFlights();
+    h = await loadMine();
   } catch(e) {
     console.error(e);
     mapEls.summary.textContent = 'couldn’t load your flights. check your connection and open this tab again.';
@@ -3295,8 +3396,7 @@ const statsBody = $('stats-body');
 async function renderStats() {
   let h;
   try {
-    const DB = await dbReady;
-    h = await DB.loadFlights();
+    h = await loadMine();
   } catch(e) {
     console.error(e);
     statsBody.replaceChildren(el('p', 'hist-empty', 'couldn’t load your flights. check your connection and open this tab again.'));
@@ -3483,5 +3583,5 @@ resize();
 showFactsToggle();
 renderState();
 restoreFlight();   // pick up a flight that was in the air before a refresh
-dbReady.then(DB => DB.loadFlights()).then(setHereFrom).catch(e => console.error(e));   // where she last landed
+loadMine().then(setHereFrom).catch(e => console.error(e));   // where she last landed
 requestAnimationFrame(loop);

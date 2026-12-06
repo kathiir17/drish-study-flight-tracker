@@ -2,6 +2,7 @@
 # db.js is replaced by an in-memory fake, so the live database is never touched.
 import sys, pathlib, json
 from playwright.sync_api import sync_playwright
+import quiet  # noqa: F401  (mutes the chimes)
 
 OUT = pathlib.Path(sys.argv[1]); OUT.mkdir(exist_ok=True)
 ONLY = sys.argv[2:]  # optional device names
