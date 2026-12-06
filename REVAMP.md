@@ -179,7 +179,8 @@ each sees the other. drish has agreed.
    default → every view filtered by pilot (stats, badges, streaks, passes, map, replay,
    here, suggestions, landed-badge check, modules) → plane colour → tests proving her view
    is unchanged and each filter test fails when broken. trap: `seq` must still be counted
-   across ALL flights. delete shows only on your own passes. bring: kdot's module list.
+   across ALL flights. delete shows only on your own passes. kdot's module list and what kdot's
+   dash needs: see "kdot's dash reads kdot's flights" below.
 2. **2026 study passport / year in review** (1–1.5 h). flighty-style: hours, top module,
    furthest flight, most-visited city, both of you side by side, replay of the year,
    country stamps. wanted before new year.
@@ -197,6 +198,32 @@ each sees the other. drish has agreed.
    most landings owns it, map tab only (~45 min). optional: cabin sound (also unblocks the
    parked lock-screen idea), breaks as "meal service", frequent-flyer tiers, weekly joint
    quests and a nudge button (duolingo).
+
+### kdot's dash reads kdot's flights (agreed 6 dec 2026)
+
+kdot's personal dash (`~/code/kdot-hub`, see its `docs/cfa-brief.md`) will track kdot's
+cfa level 1 study hours by reading kdot's flights from this database, live and read-only, and
+keeping its own copy. nothing in this app needs to know about the dash, but session 1 must
+leave these true:
+
+- **every flight kdot flies carries `pilot: "kathiir"`.** the dash only reads those; a flight
+  with no `pilot` is drish's and must stay that way (her data is never touched).
+- **keep `realMin` and `startedAt` on every new flight** (real minutes studied, and takeoff
+  time). the dash counts hours from `realMin` and puts them in weeks by `startedAt`.
+- **`module` is the subject**, free text as now. the dash matches module names to its own
+  topics with a lookup table, so names don't have to match anything exactly, and kdot can add
+  or rename modules later.
+- **don't rename or remove fields** on `flights` without checking the dash brief; adding is fine.
+
+**kdot's starting module list** (cfa level 1, 2027 syllabus; kdot may change it, so keep it as
+easy to edit as drish's list):
+
+quantitative methods · economics · corporate finance · financial statement analysis ·
+equities · fixed income · derivatives · alternatives · portfolio management · ethics ·
+mixed questions · mock exam
+
+"mixed questions" is practice across earlier topics, "mock exam" is a timed mock. like drish,
+kdot can add more modules in the app.
 
 ## parked (don't start without kdot's go-ahead)
 
