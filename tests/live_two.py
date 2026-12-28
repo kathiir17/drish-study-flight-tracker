@@ -71,6 +71,7 @@ with Preview(web=8012, fire=8095, hub=4425, log=4525) as pv, sync_playwright() a
         until(them, f"{PLACE}?.to === 'paris'", "a second flight arrives")
         me.click("[data-speed='10000']")
         until(them, f"other.live.state === 'landed' && {PLACE}?.city === 'paris'", "landing: parked in paris")
+        until(them, f"pillEl.textContent === '{name} landed in paris 🎉'", "with the landing message")
         fields = pv.rest("GET", f"live/{who}")[1]["fields"]
         ok("module" not in fields and set(fields) == set(GOOD), f"the database holds the route only, no module {sorted(fields)}")
         me.click(".tab[data-view=passes]"); me.wait_for_selector("#hist-list .hist-del")

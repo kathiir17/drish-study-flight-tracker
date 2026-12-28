@@ -66,8 +66,9 @@ The filename must stay `index.html` for Pages to serve it.
   newest flight (`DB.watchFlights`, live, apart from `loadMine`) with "kathiir’s here" under the city's
   name. A finished flight fades out (`other.ghost`). Either plane out of sight = a button on the rim
   (`drawRims`, `#btn-mine` / `#btn-other`). All planes lie flat on the globe (`planePose`). A landing that
-  never arrives parks at the destination for 24 h. Takeoff news = `showNote` (8 s over the pill, any
-  tab) + chime 'other', once per flight (`otherSeen`), no chime while the viewer is in flight.
+  never arrives parks at the destination for 24 h. Takeoff and landing news
+  (`announceOther`) = `showNote` (8 s over the pill, any tab) + chime 'other', once each per flight
+  (`otherSeen`), no chime while the viewer is in flight. A stop is never announced.
 - Rules live in `firestore.rules`, applied by pasting into the Firebase console
   (Firestore → Rules → Publish). Anyone can read, add a well-formed flight/module, or
   delete a flight; only `progress` and `live` docs can be edited. The rules whitelist exact fields and limits:

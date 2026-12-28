@@ -145,7 +145,7 @@ split into 4a (map) and 4b (stats), pushed separately.
   2026-11-15, so the "before modules" case is gone everywhere. badges count all time and
   open from the landed card. distance badges picked around her 29,572 km at the time (next: kangaroo route 33,980, satellite height 35,786, around the world 40,075).
 
-## phase 5 — two pilots (planned 30 nov 2026, not started)
+## phase 5 — two pilots (planned 30 nov 2026; in progress)
 
 kathiir joins as a second pilot alongside drish: own flights, stats, modules and plane, and
 each sees the other. drish has agreed.
@@ -185,42 +185,17 @@ app for after the cfa exam (may 2027), when kathiir probably won't be studying m
 on; "past halfway. keep going ⏳"; descent without 🥰; kathiir's stop button says "stop? will still
 save minutes in dash" (drish's unchanged); "you're here" in the pilot's colour.
 
-**decided for live planes:**
+**live planes: done** (28 dec 2026; 2026-12-28d, landing message added in 2026-12-28e). tested live
+with drish. how it works: CLAUDE.md "Live planes". route only, never the module; takeoff and landing
+messages, no chime while the viewer is mid-flight.
 
-- live planes (session 4): show the other's route only, never the module. takeoff message
-  always; no chime while the viewer is mid-flight.
+**testing on the live app without leaving anything in kathiir's dash:** dash closed on every device;
+kathiir always LANDS test flights, then deletes the pass (a stopped one of 30 s+ stays in the dash for
+good); drish tests the stop; then check `flights`/`progress` for leftovers before opening the dash.
+better: use `python3 tests/preview.py`, which never touches the live data.
 
-**live planes built and pushed (28 dec 2026, version 2026-12-28d); rules published. next: test it
-with drish.** how it works is in CLAUDE.md "Live planes". testing on the live
-app without leaving anything in kathiir's dash: dash closed on every device; kathiir always LANDS test
-flights and deletes the pass (a stopped one of 30 s+ stays in the dash for good); drish tests the
-stop; then check `flights`/`progress` for leftovers before opening the dash.
+**next: the 2026 passport** (session 2 below). plan first, nothing decided beyond the notes there.
 
-**handover for live planes (the starting notes, kept for reference):**
-
-- everything before it is live (2026-12-28c): landing fix, plane colours, small messages.
-- today neither app knows about the other's flight in the air. `progress` is kathiir's only, for the
-  dash, and lacks speed/position: leave it as it is; `live/{pilot}` is a new, separate doc.
-- the doc needs what `persistFlight()` keeps: flight id, from, to, startT, virtMs, lastT, speed,
-  paused (+ model). the viewer computes the position with `buildProfile` + `profileAt`, as
-  `flightState` does. no module in it (kathiir's decision), and anyone can read the database.
-- write where `reportProgress` is called today, plus on speed changes, and for BOTH pilots: the
-  first thing drish's app writes besides flights and modules. never awaited, via `settle()`.
-- `drawRoute`/`drawPlane` take colours from `PLANE_COLOURS`, but drawRoute reads the global
-  `flight` for the pilot: it needs the pilot passed in to draw the other's plane.
-- parked = the `to` of the other's newest flight. `loadMine()` filters the other's flights out on
-  purpose; keep that, and read the other's last landing separately.
-- suggested first step: a permanent local preview (e.g. `tests/preview.py`) with made-up flights,
-  shared between two tabs so each sees the other fly. open drish at `127.0.0.1` and kathiir at
-  `localhost`: the browser keeps the pilot separately per address. never test-land as drish on
-  the live site or port 8001 (live database).
-- cover: two devices, a stop or landing that never arrived (hide after the expected landing),
-  device clocks that disagree, offline, the other's flight saved while this app was closed.
-- order: rules in `firestore.rules` → kathiir publishes them in the firebase console → then push the
-  code. final check needs both flying at once.
-- `tests/her_view.py` will differ on purpose this time; decide what "unchanged" means first. the
-  fake databases in the tests need the new `DB` functions too.
-- decided: no takeoff chime while the viewer is mid-flight, only the message.
 - later, and separate from live planes: a "studying now" line on kathiir's dash (`~/code/kdot-hub`).
   small: the dash already listens to `progress` live, which has state, module and startedAt. it
   only needs to read `updatedAt` too, so an old "flying" doc (app closed) stops counting as now.
@@ -235,12 +210,14 @@ stop; then check `flights`/`progress` for leftovers before opening the dash.
    is unchanged and each filter test fails when broken. trap: `seq` must still be counted
    across ALL flights. delete shows only on your own passes. kathiir's module list and what kathiir's
    dash needs: see "kathiir's dash reads kathiir's flights" below.
-2. **2026 study passport / year in review** (1–1.5 h). flighty-style: hours, top module,
+2. **2026 study passport / year in review** (next; plan first). kathiir's idea (28 dec 2026): a
+   passport she can open and flick through page by page, with her boarding passes inside.
+   original notes (1–1.5 h): flighty-style: hours, top module,
    furthest flight, most-visited city, both of you side by side, replay of the year,
    country stamps. wanted before new year.
 3. **each other's stats** (1–1.5 h). drish / kathiir / both switcher, weekly duel with
    daily cap + crown for last week's winner, shared streak (both studied that day).
-4. **live planes** (1.5–2.5 h). `live/{pilot}` doc = route, start, speed, paused (written
+4. **live planes: done 28 dec 2026** (original note:). `live/{pilot}` doc = route, start, speed, paused (written
    only on takeoff / speed / pause / land / stop; the other device computes the position
    from the clock). rules: the one editable doc. listener, parked plane, rim marker,
    takeoff alert, hide after expected landing if a stop never arrived. final check needs

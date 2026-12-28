@@ -1959,27 +1959,33 @@ function onOtherLive(l, fresh) {
     other.prof = buildProfile(routeKm(from, to));
     if (l.state === 'landed' && was && was.flightId === l.flightId && was.state !== 'landed') other.last = to;   // in case the flight list is a moment behind
   }
+  if (fresh && other.live && (l.state === 'flying' || l.state === 'paused')) other.sawInAir = l.flightId;
   if (fresh) { other.pending = other.live; announceOther(); }   // only the server's answer is news, not this device's old copy
 }
-// Tell the viewer about a takeoff, once per flight: as it happens (with a chime, unless they're
-// mid-flight themselves), or when they next look, if it was in the last day.
+// Tell the viewer about a takeoff and a landing, once each: as they happen (with a chime, unless
+// they're mid-flight themselves), or when they next look, if it was in the last day. A stop says
+// nothing. otherSeen = the flight's id once its takeoff is told, id + ':landed' once its landing is.
+const NEWS_FRESH_MS = 90000;
 function announceOther() {
   const l = other.pending;
   if (!l || document.hidden) return;   // in the background: kept for when they come back
   other.pending = null;
-  let seen = null;
-  try { seen = localStorage.getItem(OTHER_SEEN_KEY); } catch(e) {}
-  if (seen === l.flightId || other.seen === l.flightId) return;
-  const age = Date.now() - l.startedAt, name = pilotName(OTHER);
-  const inAir = l.state !== 'landed' && l.state !== 'stopped';
-  other.seen = l.flightId;
-  try { localStorage.setItem(OTHER_SEEN_KEY, l.flightId); } catch(e) {}
-  if (l.state === 'stopped' || age > 24 * 3600000) return;
-  if (inAir && age < 90000) {
-    showNote(`${name} took off for ${l.to.n} ✈`);
-    if (uiState() !== 'flying') playChime('other');
-  } else if (inAir && !otherPlace(Date.now()).city) showNote(`${name} is on the way to ${l.to.n} ✈`);
-  else showNote(age < 90000 ? `${name} flew to ${l.to.n} ✈` : `${name} flew to ${l.to.n} while you were away`);
+  let seen = other.seen;
+  if (!seen) try { seen = localStorage.getItem(OTHER_SEEN_KEY); } catch(e) {}
+  const landed = l.state === 'landed', done = l.flightId + ':landed';
+  if (seen === done || (seen === l.flightId && !landed)) return;
+  const tell = text => { showNote(`${pilotName(OTHER)} ${text}`); };
+  const chime = () => { if (uiState() !== 'flying') playChime('other'); };
+  other.seen = landed ? done : l.flightId;
+  try { localStorage.setItem(OTHER_SEEN_KEY, other.seen); } catch(e) {}
+  const now = Date.now();
+  if (l.state === 'stopped' || now - (landed ? l.lastT : l.startedAt) > 24 * 3600000) return;
+  if (landed) {   // lastT = the moment it landed
+    if (now - l.lastT < NEWS_FRESH_MS) { tell(`landed in ${l.to.n} 🎉`); chime(); }
+    else if (seen !== l.flightId) tell(`flew to ${l.to.n} while you were away`);
+    else if (other.sawInAir === l.flightId) tell(`has landed in ${l.to.n}`);   // (not after a reload: it may be old news)
+  } else if (now - l.startedAt < NEWS_FRESH_MS) { tell(`took off for ${l.to.n} ✈`); chime(); }
+  else if (!otherPlace(now).city) tell(`is on the way to ${l.to.n} ✈`);
 }
 function watchOther() {
   dbReady.then(DB => {
