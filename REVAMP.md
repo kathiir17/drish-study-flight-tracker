@@ -188,7 +188,7 @@ save minutes in dash" (drish's unchanged); "you're here" in the pilot's colour.
 **decided for live planes:**
 
 - live planes (session 4): show the other's route only, never the module. takeoff message
-  always; no chime while the viewer is mid-flight (claude's suggestion, kdot hasn't objected).
+  always; no chime while the viewer is mid-flight.
 
 **handover for live planes (28 dec 2026; starting notes, kdot still has to OK a plan):**
 
@@ -210,8 +210,10 @@ save minutes in dash" (drish's unchanged); "you're here" in the pilot's colour.
   code. final check needs both flying at once.
 - `tests/her_view.py` will differ on purpose this time; decide what "unchanged" means first. the
   fake databases in the tests need the new `DB` functions too.
-- open: takeoff chime mid-study (suggested: message only); a "studying now" line on kdot's dash
-  (separate repo, `~/code/kdot-hub`).
+- decided: no takeoff chime while the viewer is mid-flight, only the message.
+- later, and separate from live planes: a "studying now" line on kdot's dash (`~/code/kdot-hub`).
+  small: the dash already listens to `progress` live, which has state, module and startedAt. it
+  only needs to read `updatedAt` too, so an old "flying" doc (app closed) stops counting as now.
 
 ### sessions (session = build → check locally → fix → push; times from past commits)
 
