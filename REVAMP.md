@@ -190,6 +190,29 @@ save minutes in dash" (drish's unchanged); "you're here" in the pilot's colour.
 - live planes (session 4): show the other's route only, never the module. takeoff message
   always; no chime while the viewer is mid-flight (claude's suggestion, kdot hasn't objected).
 
+**handover for live planes (28 dec 2026; starting notes, kdot still has to OK a plan):**
+
+- everything before it is live (2026-12-28b): landing fix, plane colours, small messages.
+- today neither app knows about the other's flight in the air. `progress` is kdot's only, for the
+  dash, and lacks speed/position: leave it as it is; `live/{pilot}` is a new, separate doc.
+- the doc needs what `persistFlight()` keeps: flight id, from, to, startT, virtMs, lastT, speed,
+  paused (+ model). the viewer computes the position with `buildProfile` + `profileAt`, as
+  `flightState` does. no module in it (kdot's decision), and anyone can read the database.
+- write where `reportProgress` is called today, plus on speed changes, and for BOTH pilots: the
+  first thing drish's app writes besides flights and modules. never awaited, via `settle()`.
+- `drawRoute`/`drawPlane` take colours from `PLANE_COLOURS`, but drawRoute reads the global
+  `flight` for the pilot: it needs the pilot passed in to draw the other's plane.
+- parked = the `to` of the other's newest flight. `loadMine()` filters the other's flights out on
+  purpose; keep that, and read the other's last landing separately.
+- cover: two devices, a stop or landing that never arrived (hide after the expected landing),
+  device clocks that disagree, offline, the other's flight saved while this app was closed.
+- order: rules in `firestore.rules` → kdot publishes them in the firebase console → then push the
+  code. final check needs both flying at once.
+- `tests/her_view.py` will differ on purpose this time; decide what "unchanged" means first. the
+  fake databases in the tests need the new `DB` functions too.
+- open: takeoff chime mid-study (suggested: message only); a "studying now" line on kdot's dash
+  (separate repo, `~/code/kdot-hub`).
+
 ### sessions (session = build → check locally → fix → push; times from past commits)
 
 1. **two pilots** — push 1 built 6 dec 2026 (pilot field, link + hidden switch, every view
