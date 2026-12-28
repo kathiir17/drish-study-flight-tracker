@@ -589,14 +589,29 @@ function drawSun(t) {
 }
 
 // Comets (every 40–90 s, a glowing head and a long tail, 1.6–2.6 s) and shooting stars
-// (every 20–45 s, a quick thin streak). Behind the globe; none with reduced motion.
+// (every 20–45 s, a quick thin streak). Behind the globe; none with reduced motion. A comet that
+// goes behind the globe always comes out the other side (same speed, so it takes a bit longer);
+// shooting stars are too short for that, so they keep to the open sky.
 const skyStreaks = [];   // comets and shooting stars in flight
 let nextComet = 0, nextShooting = 0;
-function launchStreak(t, comet) {
+// how far along the line from (x, y), heading (ux, uy), the globe is left behind; 0 = never behind it
+function globeExit(x, y, ux, uy) {
+  const along = (CX - x) * ux + (CY - y) * uy, off2 = (CX - x) ** 2 + (CY - y) ** 2 - along * along;
+  return off2 >= baseR * baseR ? 0 : Math.max(0, along + Math.sqrt(baseR * baseR - off2));
+}
+function launchStreak(t, comet, tries = 0) {
   const ang = (comet ? 0.15 + Math.random() * 0.5 : 0.35 + Math.random() * 0.5) * (Math.random() < 0.5 ? 1 : -1) + Math.PI * (Math.random() < 0.5 ? 0 : 1);
-  const len = Math.hypot(W, H) * (comet ? 0.35 + Math.random() * 0.2 : 0.12 + Math.random() * 0.1);
+  let len = Math.hypot(W, H) * (comet ? 0.35 + Math.random() * 0.2 : 0.12 + Math.random() * 0.1);
   const x = W * (0.1 + Math.random() * 0.8), y = H * (0.05 + Math.random() * 0.6);
-  skyStreaks.push({ comet, t0: t, dur: comet ? 1600 + Math.random() * 1000 : 500 + Math.random() * 400,
+  let dur = comet ? 1600 + Math.random() * 1000 : 500 + Math.random() * 400;
+  const ux = Math.cos(ang), uy = Math.sin(ang), exit = globeExit(x, y, ux, uy);
+  const enter = exit && 2 * ((CX - x) * ux + (CY - y) * uy) - exit;   // where it slips behind (negative: starts there)
+  if (exit && enter < len) {
+    if (!comet) { if (tries < 30) launchStreak(t, false, tries + 1); return; }   // pick another path
+    const clear = exit + Math.hypot(W, H) * 0.2;   // far enough out to be seen before it fades
+    if (clear > len) { dur *= clear / len; len = clear; }
+  }
+  skyStreaks.push({ comet, t0: t, dur,
                  x, y, dx: Math.cos(ang) * len, dy: Math.sin(ang) * len, tail: comet ? 140 + Math.random() * 90 : 50 + Math.random() * 40 });
 }
 function drawStreaks(t) {

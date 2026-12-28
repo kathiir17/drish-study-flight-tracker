@@ -192,7 +192,7 @@ save minutes in dash" (drish's unchanged); "you're here" in the pilot's colour.
 
 **handover for live planes (28 dec 2026; starting notes, kdot still has to OK a plan):**
 
-- everything before it is live (2026-12-28b): landing fix, plane colours, small messages.
+- everything before it is live (2026-12-28c): landing fix, plane colours, small messages.
 - today neither app knows about the other's flight in the air. `progress` is kdot's only, for the
   dash, and lacks speed/position: leave it as it is; `live/{pilot}` is a new, separate doc.
 - the doc needs what `persistFlight()` keeps: flight id, from, to, startT, virtMs, lastT, speed,

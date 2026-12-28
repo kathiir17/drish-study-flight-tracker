@@ -1111,10 +1111,28 @@ def test_sky(b):
     page.goto(BASE); page.wait_for_timeout(1000)
     first = page.evaluate("[nextComet - performance.now(), nextShooting - performance.now()]")
     ok(0 < first[0] <= 30000 and 0 < first[1] <= 14000, f"the first comet and shooting star come soon after opening ({first[0]/1000:.0f} s, {first[1]/1000:.0f} s)")
+    # 600 of each: where would they pass and fade out? (a comet starts fading 70% through its time)
+    r = page.evaluate("""(() => {
+      const inside = (x, y) => Math.hypot(x - CX, y - CY) < baseR, out = { behind: 0, lost: 0, stars: 0, starsHit: 0, slowest: 0, fastest: 0 };
+      for (let i = 0; i < 600; i++) {
+        for (const comet of [true, false]) {
+          skyStreaks.length = 0; launchStreak(0, comet); const s = skyStreaks[0]; if (!s) continue;
+          let hid = false; for (let q = 0; q <= 1; q += 0.01) hid = hid || inside(s.x + s.dx * q, s.y + s.dy * q);
+          if (!comet) { out.stars++; if (hid) out.starsHit++; continue; }
+          const v = Math.hypot(s.dx, s.dy) / Math.hypot(W, H) / s.dur * 1000;
+          out.slowest = Math.min(out.slowest || v, v); out.fastest = Math.max(out.fastest, v);
+          const e = 1 - 0.3 * 0.3;
+          if (hid) { out.behind++; if (inside(s.x + s.dx * e, s.y + s.dy * e)) out.lost++; }
+        } }
+      skyStreaks.length = 0; return out; })()""")
+    ok(r["behind"] > 50 and r["lost"] == 0, f"comets that pass behind the globe all come out the other side before fading ({r['behind']} of 600 went behind, {r['lost']} lost)")
+    ok(r["stars"] > 550 and r["starsHit"] == 0, f"shooting stars keep clear of the globe ({r['starsHit']} of {r['stars']} touch it)")
+    ok(r["slowest"] > 0.13 and r["fastest"] < 0.35, f"comets keep their usual speed ({r['slowest']:.2f} to {r['fastest']:.2f} screens a second)")
     life = page.evaluate("""(async () => {
       const wait = ms => new Promise(r => setTimeout(r, ms));
       skyStreaks.length = 0; launchStreak(performance.now(), true); launchStreak(performance.now(), false);
-      const started = skyStreaks.length; await wait(1200); const mid = skyStreaks.length; await wait(1800);
+      const started = skyStreaks.length; const longest = Math.max(...skyStreaks.map(s => s.dur));
+      await wait(1200); const mid = skyStreaks.length; await wait(longest - 1200 + 600);
       return [started, mid, skyStreaks.length];
     })()""")
     ok(life == [2, 1, 0], f"a comet and a shooting star cross and are gone in a few seconds {life}")
