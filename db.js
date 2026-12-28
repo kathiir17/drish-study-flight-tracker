@@ -9,9 +9,11 @@
 //                  + optional { module, flightMin, realMin, startedAt, endedAt, pilot }
 //   seq increases with each flight (oldest = 1), so newest-first = highest seq first.
 //   modules/{name} { name }                                  (drish's)
-//   modules/kathiir:{name} { name, pilot: "kathiir" }       (kdot's)
+//   modules/kathiir:{name} { name, pilot: "kathiir" }       (kathiir's)
 //   progress/{flightId} { pilot, from, to, module?, startedAt, realMin, state, updatedAt }
-//     kdot's study time so far on a flight in the air (his dash reads it); kdot's only.
+//     kathiir's study time so far on a flight in the air (his dash reads it); kathiir's only.
+//   live/{drish|kathiir} { flightId, from, to, startedAt, virtMs, lastT, speed, state, updatedAt }
+//     each pilot's flight in the air (or their last one), so the other's app can draw their plane.
 // Two pilots: `pilot` is only ever "kathiir"; no `pilot` = drish (all her data).
 //
 // Offline: Firestore keeps a copy of the data on the device (IndexedDB). A flight
@@ -21,7 +23,7 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import {
   initializeFirestore, persistentLocalCache, persistentMultipleTabManager,
-  collection, doc, getDoc, getDocs, getDocsFromCache, setDoc, deleteDoc,
+  collection, doc, getDoc, getDocs, getDocsFromCache, setDoc, deleteDoc, onSnapshot,
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 // Public web config — safe to publish; access is controlled by firestore.rules.
@@ -35,11 +37,16 @@ const firebaseConfig = {
 };
 
 const db = initializeFirestore(initializeApp(firebaseConfig), {
+  // Safari can hold back a small live update until the next one arrives (seen: 14 to 30 s late).
+  // With long polling every update ends its own request, so nothing is held back. Checked with
+  // Safari's own engine by tests/safari_delay.py (Playwright's WebKit doesn't show the fault).
+  experimentalForceLongPolling: true,
   localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }),
 });
 const flights = collection(db, "flights");
 const modules = collection(db, "modules");
 const progress = collection(db, "progress");
+const live = collection(db, "live");
 const OPTIONAL_FIELDS = ["module", "flightMin", "realMin", "startedAt", "endedAt", "pilot"];
 
 // Firestore's write promises only resolve once the SERVER confirms. With no connection
@@ -84,7 +91,7 @@ async function deleteFlight(id) {
 }
 
 // ── Modules ───────────────────────────────────────────────
-// drish's: modules/{name} = { name }. kdot's: modules/kathiir:{name} = { name, pilot }.
+// drish's: modules/{name} = { name }. kathiir's: modules/kathiir:{name} = { name, pilot }.
 // The id comes from the name, so the rules refuse a duplicate.
 
 // Every module as { name, pilot } (pilot null = drish's), alphabetical.
@@ -103,14 +110,14 @@ async function addModule(name, pilot) {
   if (!n || n.length > 40 || n.includes("/") || n === "." || n === ".." || /^__.*__$/.test(n)) {
     throw new Error("invalid module name");
   }
-  const kdot = pilot === "kathiir";
-  const ref = doc(modules, kdot ? "kathiir:" + n : n);
+  const kathiir = pilot === "kathiir";
+  const ref = doc(modules, kathiir ? "kathiir:" + n : n);
   if ((await getDoc(ref)).exists()) return n;
-  await settle(setDoc(ref, kdot ? { name: n, pilot: "kathiir" } : { name: n }), "Module upload failed");
+  await settle(setDoc(ref, kathiir ? { name: n, pilot: "kathiir" } : { name: n }), "Module upload failed");
   return n;
 }
 
-// ── Progress (kdot's flights only) ────────────────────────
+// ── Progress (kathiir's flights only) ────────────────────────
 // p = { id, from, to, module, startedAt (Date), realMin, state }. One doc per flight, replaced
 // on each write (the rules keep its pilot, route and start fixed). Never waits more than 3 s.
 async function saveProgress(p) {
@@ -120,5 +127,29 @@ async function saveProgress(p) {
   await settle(setDoc(doc(progress, p.id), data), "Progress upload failed");
 }
 
-window.DB = { loadFlights, addFlight, deleteFlight, loadModules, addModule, saveProgress };
+// ── Live planes ───────────────────────────────────────────
+// who = "drish" | "kathiir": one doc each, replaced on every change of their flight.
+// l = { flightId, from, to, startedAt (Date), virtMs, lastT (Date), speed, state }.
+async function saveLive(who, l) {
+  await settle(setDoc(doc(live, who), { ...l, updatedAt: new Date() }), "Live flight upload failed");
+}
+
+// Calls cb(data or null, fresh) now and on every change; dates come back as JS Dates. fresh = the
+// server's answer, not this device's copy. Returns a function that stops listening.
+function watchLive(who, cb) {
+  return onSnapshot(doc(live, who), { includeMetadataChanges: true }, snap => {
+    const d = snap.exists() ? snap.data() : null;
+    cb(d && { ...d, startedAt: d.startedAt.toDate(), lastT: d.lastT.toDate() }, !snap.metadata.fromCache);
+  }, e => console.warn("Live flight:", e.code));   // e.g. rules not published: no other plane, nothing else changes
+}
+
+// Calls cb(every flight) now and whenever one is saved or deleted, on any device.
+function watchFlights(cb) {
+  return onSnapshot(flights, snap => {
+    if (snap.metadata.fromCache && snap.empty) return;   // this device has no copy yet: wait for the server
+    cb(snap.docs.map(d => ({ id: d.id, ...d.data() })));
+  }, e => console.warn("Flights:", e.code));
+}
+
+window.DB = { loadFlights, addFlight, deleteFlight, loadModules, addModule, saveProgress, saveLive, watchLive, watchFlights };
 window.dispatchEvent(new Event("db-ready"));

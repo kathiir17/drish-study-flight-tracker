@@ -8,10 +8,13 @@ rules_version = '2';
 //     Nobody can edit a flight.
 //   • Anyone can read modules or add a correctly-shaped one. Modules can't be edited or
 //     deleted. A module's document id is its name, so duplicates are refused.
-//   • progress/{flightId}: kdot's study time so far on a flight that hasn't landed yet (his
-//     dash reads it). Anyone can read; only a kdot ("kathiir") doc can be added or updated, and
+//   • progress/{flightId}: kathiir's study time so far on a flight that hasn't landed yet (his
+//     dash reads it). Anyone can read; only a "kathiir" doc can be added or updated, and
 //     an update can't change whose flight it is, its route or its start. Never deleted.
-//   • Two pilots: a flight or module with pilot "kathiir" is kdot's; one without `pilot` is
+//   • live/{pilot}: the flight each pilot has in the air (or their last one), so the other's app
+//     can draw their plane. One doc each, "drish" and "kathiir", overwritten as they fly. The
+//     route only, never the module. Never deleted.
+//   • Two pilots: a flight or module with pilot "kathiir" is kathiir's; one without `pilot` is
 //     Drish's (all her old data, and everything she saves). "kathiir" is the only value allowed.
 //   • Everything else is denied. Only the project owner (Firebase console / admin key)
 //     bypasses these rules.
@@ -57,7 +60,7 @@ service cloud.firestore {
           && optional(d, 'pilot',     d.get('pilot', '') == 'kathiir');
     }
 
-    // drish's: { name }, id = name.   kdot's: { name, pilot: "kathiir" }, id = "kathiir:" + name.
+    // drish's: { name }, id = name.   kathiir's: { name, pilot: "kathiir" }, id = "kathiir:" + name.
     function validModule(id, d) {
       return d.keys().hasOnly(['name', 'pilot']) && d.keys().hasAll(['name'])
           && d.name is string && d.name.size() >= 1 && d.name.size() <= 40
@@ -74,6 +77,20 @@ service cloud.firestore {
                                    && d.get('module', '').size() >= 1 && d.get('module', '').size() <= 40)
           && d.startedAt is timestamp && d.updatedAt is timestamp
           && d.realMin is int && d.realMin >= 0 && d.realMin <= 3000
+          && d.state in ['flying', 'paused', 'stopped', 'landed'];
+    }
+
+    // Where a plane is = virtMs of flight time at lastT, then the clock × speed (see app.js).
+    function validLive(d) {
+      return d.keys().hasOnly(['flightId', 'from', 'to', 'startedAt', 'virtMs', 'lastT', 'speed', 'state', 'updatedAt'])
+          && d.keys().hasAll(['flightId', 'from', 'to', 'startedAt', 'virtMs', 'lastT', 'speed', 'state', 'updatedAt'])
+          && d.flightId is string && d.flightId.size() >= 1 && d.flightId.size() <= 60
+          && d.from is string && d.from.size() >= 1 && d.from.size() <= 40
+          && d.to is string && d.to.size() >= 1 && d.to.size() <= 40
+          && d.from != d.to
+          && d.startedAt is timestamp && d.lastT is timestamp && d.updatedAt is timestamp
+          && d.virtMs is number && d.virtMs >= 0 && d.virtMs <= 100000000     // the longest route is ~86 million ms
+          && d.speed is number && d.speed >= 1 && d.speed <= 10000
           && d.state in ['flying', 'paused', 'stopped', 'landed'];
     }
 
@@ -95,6 +112,10 @@ service cloud.firestore {
                     && request.resource.data.from == resource.data.from
                     && request.resource.data.to == resource.data.to
                     && request.resource.data.startedAt == resource.data.startedAt;
+    }
+    match /live/{who} {
+      allow read: if true;
+      allow create, update: if who in ['drish', 'kathiir'] && validLive(request.resource.data);
     }
     // Everything else is denied by default.
   }

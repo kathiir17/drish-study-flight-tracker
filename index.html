@@ -15,7 +15,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"/>
 <link rel="apple-touch-icon" href="icons/icon-180.png"/>
 <link rel="icon" type="image/svg+xml" href="icons/icon.svg"/>
-<link rel="stylesheet" href="styles.css?v=2026-12-28c"/>
+<link rel="stylesheet" href="styles.css?v=2026-12-28d"/>
 </head>
 <body>
 
@@ -26,6 +26,14 @@
 <button type="button" id="btn-recentre" class="recentre" hidden>
   <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.2" class="dot"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>
   recentre
+</button>
+
+<!-- planes round the back (or out of view): tap to turn to them (app.js "Planes out of sight") -->
+<button type="button" id="btn-mine" class="rim" aria-label="turn the globe to your plane" title="turn to your plane" hidden>
+  <svg viewBox="-13 -11 26 22" aria-hidden="true"><path d="M11 0 7-1.6H1L-3-9h-3l3 7.4h-5L-10-4.5h-2L-10.5 0-12 4.5h2l2-2.9h5L-6 9h3l4-7.4h6z"/></svg>
+</button>
+<button type="button" id="btn-other" class="rim" hidden>
+  <svg viewBox="-13 -11 26 22" aria-hidden="true"><path d="M11 0 7-1.6H1L-3-9h-3l3 7.4h-5L-10-4.5h-2L-10.5 0-12 4.5h2l2-2.9h5L-6 9h3l4-7.4h6z"/></svg>
 </button>
 
 <!-- fun facts: the toggle (bottom right) and the bubble that sits by a city on the globe -->
@@ -291,7 +299,7 @@
 <!-- city suggestions: at page level so the panel's scrolling can't clip it; app.js positions it -->
 <ul id="ac" class="ac" role="listbox" hidden></ul>
 
-<script src="app.js?v=2026-12-28c" defer></script>
-<script type="module" src="db.js?v=2026-12-28c"></script>
+<script src="app.js?v=2026-12-28d" defer></script>
+<script type="module" src="db.js?v=2026-12-28d"></script>
 </body>
 </html>

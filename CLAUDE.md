@@ -13,6 +13,9 @@ The filename must stay `index.html` for Pages to serve it.
   the front and reload onto a new version (app.js "Updates"); the stats tab shows the version.
 - Local: `python3 -m http.server 8001` → http://localhost:8001 (8000 is used by another
   project). Local runs use the LIVE database.
+- Try both pilots locally: `python3 tests/preview.py` (127.0.0.1:8002 = drish, localhost:8002 = kathiir;
+  real db.js + rules on a local emulator, can't reach the live data). `tests/live_two.py` = the
+  same, automatic; run it after touching db.js, the rules or live planes.
 - Tests: `tests/` (Playwright + WebKit, fake database; see tests/README.md). Run
   `tests/behaviour.py` after every change and look at `tests/screenshots.py` output. It runs its
   groups side by side (~2 min); `tests/behaviour.py pilots` runs just the matching groups while
@@ -36,24 +39,38 @@ The filename must stay `index.html` for Pages to serve it.
   `seq` increases (oldest = 1); list shows highest first. No cap. The flight's own id is
   the doc id, so a duplicate save (two tabs) is refused rather than doubled.
   `modules/{name}` = `{name}`, id = name (drish's); `modules/kathiir:{name}` =
-  `{name, pilot:"kathiir"}` (kdot's).
+  `{name, pilot:"kathiir"}` (kathiir's).
   `progress/{flightId}` = `{pilot, from, to, module?, startedAt, realMin, state, updatedAt}`:
-  kdot's study time so far on a flight in the air, for his dash; the one updatable doc.
-- Two pilots (app.js "Pilots", REVAMP.md phase 5): drish and kdot. `pilot` is only ever
+  kathiir's study time so far on a flight in the air, for his dash; the one updatable doc.
+- Two pilots (app.js "Pilots", REVAMP.md phase 5): drish and kathiir. `pilot` is only ever
   "kathiir"; NO `pilot` = drish (all her data, and everything she saves: never add it to
   hers). Every device is drish's unless switched by `?pilot=kathiir` (`?pilot=drish` back) or
-  5 taps on the stats version line; localStorage `pilot` exists only on kdot's devices. Planes
-  (`PLANE_COLOURS`): drish forest green, kdot crimson, both with the gold glow and trail; the map
+  5 taps on the stats version line; localStorage `pilot` exists only on kathiir's devices. Planes
+  (`PLANE_COLOURS`): drish forest green, kathiir crimson, both with the gold glow and trail; the map
   replay's plane matches, and so does "you're here" (`HERE_COLOURS`, a brighter green). Every
   view reads `loadMine()` (the device pilot's flights), never `DB.loadFlights()`, except `seq`,
   which counts everyone's. A flight keeps the pilot it took off with. Her app must look and
   behave exactly as before: `tests/her_view.py` (run `old` on the previous commit and `new` on
-  this one; only `saved_seq` may differ). kdot's dash (`~/code/kdot-hub`, docs/cfa-brief.md)
+  this one, then `compare`). kathiir's dash (`~/code/kdot-hub`, docs/cfa-brief.md)
   reads his flights and `progress`: never rename or remove fields it uses (REVAMP.md
-  "kdot's dash reads kdot's flights").
+  "kathiir's dash reads kathiir's flights").
+  `live/{drish|kathiir}` = `{flightId, from, to, startedAt, virtMs, lastT, speed, state, updatedAt}`:
+  each pilot's flight in the air or their last one (never the module), overwritten, never deleted.
+- db.js forces long polling: Safari holds back streamed live updates (up to 30 s). Playwright's WebKit
+  doesn't show it; `python3 tests/safari_delay.py` does (Mac's own WebKit, small window). Run it after
+  touching the Firestore setup or upgrading the SDK.
+- Live planes (app.js "The other pilot"): `reportLive` writes `live/` on takeoff, pause, resume, speed
+  change, stop, after a refresh, and "landed" only once saved; never on a timer. The other app
+  works out the position from the clock (`otherPlace`, same profile as its own flights) and draws it
+  under its own route (`drawOther`), on every tab but the map. Parked = standing on the `to` of their
+  newest flight (`DB.watchFlights`, live, apart from `loadMine`) with "kathiir’s here" under the city's
+  name. A finished flight fades out (`other.ghost`). Either plane out of sight = a button on the rim
+  (`drawRims`, `#btn-mine` / `#btn-other`). All planes lie flat on the globe (`planePose`). A landing that
+  never arrives parks at the destination for 24 h. Takeoff news = `showNote` (8 s over the pill, any
+  tab) + chime 'other', once per flight (`otherSeen`), no chime while the viewer is in flight.
 - Rules live in `firestore.rules`, applied by pasting into the Firebase console
   (Firestore → Rules → Publish). Anyone can read, add a well-formed flight/module, or
-  delete a flight; nothing can be edited. The rules whitelist exact fields and limits:
+  delete a flight; only `progress` and `live` docs can be edited. The rules whitelist exact fields and limits:
   adding or changing a field means updating the rules AND re-publishing them BEFORE the
   code that writes it goes live, or saves silently fail. New fields stay optional.
 - CDN deps: topojson-client 3.1.0 + world-atlas 2.0.2 (jsdelivr, pinned with SRI hashes:
@@ -149,14 +166,14 @@ The filename must stay `index.html` for Pages to serve it.
   admin key (backup: ~/code/drish-backups/). There is no "before modules" case any more;
   a flight with no `module` is uncategorised.
 - Modules: her list is `DRISH_MODULES` in app.js (year 4/5 modules a–c, year 6, cpp, exam prep),
-  kdot's `KDOT_MODULES` (cfa level 1 topics + practice); `MODULE_GROUPS` = the device pilot's.
+  kathiir's `KATHIIR_MODULES` (cfa level 1 topics + practice); `MODULE_GROUPS` = the device pilot's.
   Ones they add go to `modules/` ("your modules", per pilot). The plan card's module row opens
   a picker below the sidebar (above the panel on iPhone). Flying with none shows a
   warning: yes = fly uncategorised (no `module` field saved), no = open the picker and
   take off on pick. The chosen module stays selected between flights (not across reloads).
 - Chimes (Web Audio, synthesised): takeoff, halfway, landing, break, resume. None at
   25/75%. Audio unlocks on first tap (iOS silent-buffer trick). Tests are silent
-  (`tests/quiet.py`, imported by every test script: kdot may be listening to music).
+  (`tests/quiet.py`, imported by every test script: kathiir may be listening to music).
 - History is saved only on landing, not on stop.
 - Voice: everything lowercase, dark navy palette, warm and encouraging.
 

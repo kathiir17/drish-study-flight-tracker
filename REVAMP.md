@@ -22,7 +22,7 @@ we're building next, in what order, and the decisions already made.
 ## decisions made
 
 - **modules:** a pre-existing list she can add to. the seed list is being compiled by
-  kdot; ask for it when we reach module selection. don't invent one.
+  kathiir; ask for it when we reach module selection. don't invent one.
 - **pausing** doesn't feed into anything: no effect on streaks, stats or achievements.
   paused time is simply excluded and the flight clock stops while paused.
 - **pomodoro after a pause:** it resets to a fresh focus period on resume (the pause was
@@ -66,7 +66,7 @@ can read or create one; none can be edited or deleted.
 **backward compatibility:** old flights have none of the new fields. stats and views use
 `flightMin` when present, otherwise derive from `km / 900`, and treat a missing `module`
 as "untagged". never backfill by rewriting the list. any backfill is a one-off admin-key
-script updating individual documents, and only with kdot's sign-off.
+script updating individual documents, and only with kathiir's sign-off.
 
 ## phase 1 — ui shell and look (done, november 2026)
 
@@ -106,16 +106,16 @@ manifest, split into index.html / styles.css / app.js. original brief below.
   state clearly on the globe and hud. pomodoro resets to fresh focus on resume.
 - **custom pomodoro lengths** (focus / break minutes).
 - **more realistic flight times** (done, simplified: airborne-only speed profile, no
-  jet stream, no real-route calibration, at kdot's request). replace `km / 900` with an approximation of real block
+  jet stream, no real-route calibration, at kathiir's request). replace `km / 900` with an approximation of real block
   time: ~30–40 min fixed overhead plus cruise at ~800–850 km/h, eastbound faster than
   westbound (jet stream). calibrate against 8–10 real routes (london–paris, london–new
-  york both ways, london–tokyo, london–sydney, dubai–singapore, la–tokyo, …). show kdot
+  york both ways, london–tokyo, london–sydney, dubai–singapore, la–tokyo, …). show kathiir
   the comparison table before shipping.
 
 ## phase 3 — boarding passes and miles (done)
 
 built as planned, plus: tapping a pass shows its route on the globe; km/miles toggle (one
-unit at a time, per device). stats rule agreed with kdot: flights without `flightMin`
+unit at a time, per device). stats rule agreed with kathiir: flights without `flightMin`
 (saved before phase 0) get passes but are left out of phase 4 stats; flights since then
 with no module count as uncategorised.
 
@@ -141,18 +141,18 @@ split into 4a (map) and 4b (stats), pushed separately.
   length cap, no "new country" moments, by agreement). later ideas: colour-by switch (#5, low priority); short/long-haul filter not wanted for now.
 - **4b stats and achievements (built):** see README "stats tab". decisions: study time =
   realMin (real time, pauses out). her 23 older flights (all pre-phase-0) were given
-  modules (akt/osce alternating, kdot's call) and minutes from their durations on
+  modules (akt/osce alternating, kathiir's call) and minutes from their durations on
   2026-11-15, so the "before modules" case is gone everywhere. badges count all time and
   open from the landed card. distance badges picked around her 29,572 km at the time (next: kangaroo route 33,980, satellite height 35,786, around the world 40,075).
 
 ## phase 5 — two pilots (planned 30 nov 2026, not started)
 
-kdot joins as a second pilot alongside drish: own flights, stats, modules and plane, and
+kathiir joins as a second pilot alongside drish: own flights, stats, modules and plane, and
 each sees the other. drish has agreed.
 
 ### decisions made
 
-- **honour system, no sign-in.** each device remembers who's flying. kdot and drish never
+- **honour system, no sign-in.** each device remembers who's flying. kathiir and drish never
   share a device, so no quick switcher is needed.
 - **her data stays put.** her flights and modules are never moved or rewritten. new optional
   field `pilot` ("drish" | "kathiir") on `flights` and `modules`; a doc without it is
@@ -160,9 +160,9 @@ each sees the other. drish has agreed.
 - **her app looks unchanged.** ~~a fresh device asks~~ (changed 6 dec 2026: the app only saves
   prefs when pomodoro settings change, so one of her devices could look fresh). **no picker at
   all**: every device is drish's unless switched with the link `?pilot=kathiir` or 5 taps on the
-  stats version line (for home-screen apps, which keep their own storage). kdot's devices show
-  "· kdot" on that line. tests/her_view.py proves her whole view is the same as before.
-- **planes** (built 28 dec 2026): drish forest `#2f8f4e`, kdot crimson `#ff4057`, gold glow and
+  stats version line (for home-screen apps, which keep their own storage). kathiir's devices show
+  "· kathiir" on that line. tests/her_view.py proves her whole view is the same as before.
+- **planes** (built 28 dec 2026): drish forest `#2f8f4e`, kathiir crimson `#ff4057`, gold glow and
   trail on both; grey while paused; the map replay's plane matches.
 - **see each other:** each other's stats, passes and map (drish / kathiir / both).
 - **the other plane is always visible:** flying along its route, or parked at their last
@@ -177,12 +177,12 @@ each sees the other. drish has agreed.
   can't be rebuilt later).
 - **not doing:** real sign-in, app blocking / live activities (native only), leagues.
 
-**order from 28 dec 2026 (kdot's call):** live planes (4) next, then the 2026 passport (2) for
-drish only (kdot has no 2026 flights), then each other's stats (3). to discuss: what kdot uses the
-app for after the cfa exam (may 2027), when kdot probably won't be studying much.
+**order from 28 dec 2026 (kathiir's call):** live planes (4) next, then the 2026 passport (2) for
+drish only (kathiir has no 2026 flights), then each other's stats (3). to discuss: what kathiir uses the
+app for after the cfa exam (may 2027), when kathiir probably won't be studying much.
 
 **small changes (built 28 dec 2026, version 2026-12-28b):** one landing message from touchdown
-on; "past halfway. keep going ⏳"; descent without 🥰; kdot's stop button says "stop? will still
+on; "past halfway. keep going ⏳"; descent without 🥰; kathiir's stop button says "stop? will still
 save minutes in dash" (drish's unchanged); "you're here" in the pilot's colour.
 
 **decided for live planes:**
@@ -190,14 +190,20 @@ save minutes in dash" (drish's unchanged); "you're here" in the pilot's colour.
 - live planes (session 4): show the other's route only, never the module. takeoff message
   always; no chime while the viewer is mid-flight.
 
-**handover for live planes (28 dec 2026; starting notes, kdot still has to OK a plan):**
+**live planes built and pushed (28 dec 2026, version 2026-12-28d); rules published. next: test it
+with drish.** how it works is in CLAUDE.md "Live planes". testing on the live
+app without leaving anything in kathiir's dash: dash closed on every device; kathiir always LANDS test
+flights and deletes the pass (a stopped one of 30 s+ stays in the dash for good); drish tests the
+stop; then check `flights`/`progress` for leftovers before opening the dash.
+
+**handover for live planes (the starting notes, kept for reference):**
 
 - everything before it is live (2026-12-28c): landing fix, plane colours, small messages.
-- today neither app knows about the other's flight in the air. `progress` is kdot's only, for the
+- today neither app knows about the other's flight in the air. `progress` is kathiir's only, for the
   dash, and lacks speed/position: leave it as it is; `live/{pilot}` is a new, separate doc.
 - the doc needs what `persistFlight()` keeps: flight id, from, to, startT, virtMs, lastT, speed,
   paused (+ model). the viewer computes the position with `buildProfile` + `profileAt`, as
-  `flightState` does. no module in it (kdot's decision), and anyone can read the database.
+  `flightState` does. no module in it (kathiir's decision), and anyone can read the database.
 - write where `reportProgress` is called today, plus on speed changes, and for BOTH pilots: the
   first thing drish's app writes besides flights and modules. never awaited, via `settle()`.
 - `drawRoute`/`drawPlane` take colours from `PLANE_COLOURS`, but drawRoute reads the global
@@ -205,30 +211,30 @@ save minutes in dash" (drish's unchanged); "you're here" in the pilot's colour.
 - parked = the `to` of the other's newest flight. `loadMine()` filters the other's flights out on
   purpose; keep that, and read the other's last landing separately.
 - suggested first step: a permanent local preview (e.g. `tests/preview.py`) with made-up flights,
-  shared between two tabs so each sees the other fly. open drish at `127.0.0.1` and kdot at
+  shared between two tabs so each sees the other fly. open drish at `127.0.0.1` and kathiir at
   `localhost`: the browser keeps the pilot separately per address. never test-land as drish on
   the live site or port 8001 (live database).
 - cover: two devices, a stop or landing that never arrived (hide after the expected landing),
   device clocks that disagree, offline, the other's flight saved while this app was closed.
-- order: rules in `firestore.rules` → kdot publishes them in the firebase console → then push the
+- order: rules in `firestore.rules` → kathiir publishes them in the firebase console → then push the
   code. final check needs both flying at once.
 - `tests/her_view.py` will differ on purpose this time; decide what "unchanged" means first. the
   fake databases in the tests need the new `DB` functions too.
 - decided: no takeoff chime while the viewer is mid-flight, only the message.
-- later, and separate from live planes: a "studying now" line on kdot's dash (`~/code/kdot-hub`).
+- later, and separate from live planes: a "studying now" line on kathiir's dash (`~/code/kdot-hub`).
   small: the dash already listens to `progress` live, which has state, module and startedAt. it
   only needs to read `updatedAt` too, so an old "flying" doc (app closed) stops counting as now.
 
 ### sessions (session = build → check locally → fix → push; times from past commits)
 
 1. **two pilots** — push 1 built 6 dec 2026 (pilot field, link + hidden switch, every view
-   filtered, kdot's modules, progress docs). push 2: red plane (variants side by side), tidy-ups.
+   filtered, kathiir's modules, progress docs). push 2: red plane (variants side by side), tidy-ups.
    was: (1.5–2.5 h, likely 2 pushes). rules (`pilot` field) → picker / device
    default → every view filtered by pilot (stats, badges, streaks, passes, map, replay,
    here, suggestions, landed-badge check, modules) → plane colour → tests proving her view
    is unchanged and each filter test fails when broken. trap: `seq` must still be counted
-   across ALL flights. delete shows only on your own passes. kdot's module list and what kdot's
-   dash needs: see "kdot's dash reads kdot's flights" below.
+   across ALL flights. delete shows only on your own passes. kathiir's module list and what kathiir's
+   dash needs: see "kathiir's dash reads kathiir's flights" below.
 2. **2026 study passport / year in review** (1–1.5 h). flighty-style: hours, top module,
    furthest flight, most-visited city, both of you side by side, replay of the year,
    country stamps. wanted before new year.
@@ -247,19 +253,19 @@ save minutes in dash" (drish's unchanged); "you're here" in the pilot's colour.
    parked lock-screen idea), breaks as "meal service", frequent-flyer tiers, weekly joint
    quests and a nudge button (duolingo).
 
-### kdot's dash reads kdot's flights (agreed 6 dec 2026)
+### kathiir's dash reads kathiir's flights (agreed 6 dec 2026)
 
-kdot's personal dash (`~/code/kdot-hub`, see its `docs/cfa-brief.md`) will track kdot's
-cfa level 1 study hours by reading kdot's flights from this database, live and read-only, and
+kathiir's personal dash (`~/code/kdot-hub`, see its `docs/cfa-brief.md`) will track kathiir's
+cfa level 1 study hours by reading kathiir's flights from this database, live and read-only, and
 keeping its own copy. nothing in this app needs to know about the dash, but session 1 must
 leave these true:
 
-- **every flight kdot flies carries `pilot: "kathiir"`.** the dash only reads those; a flight
+- **every flight kathiir flies carries `pilot: "kathiir"`.** the dash only reads those; a flight
   with no `pilot` is drish's and must stay that way (her data is never touched).
 - **study time counts before landing** (agreed 6 dec 2026): a 3 h flight paused after 2 h shows
   2 h in the dash; a stopped flight's minutes count too (stop still saves no flight).
   `progress/{flightId}` = `{pilot:"kathiir", from, to, module?, startedAt, realMin, state
-  ("flying" | "paused" | "stopped" | "landed"), updatedAt}`, kdot's flights only, written at
+  ("flying" | "paused" | "stopped" | "landed"), updatedAt}`, kathiir's flights only, written at
   takeoff, pause, resume, stop and landing, every 10 min of study and when the app goes to the
   background. at landing the final minutes go first (still "flying"); "landed" is written only
   once the flight is saved, because the dash hides "landed, but no flight" as deleted.
@@ -270,11 +276,11 @@ leave these true:
 - **keep `realMin` and `startedAt` on every new flight** (real minutes studied, and takeoff
   time). the dash counts hours from `realMin` and puts them in weeks by `startedAt`.
 - **`module` is the subject**, free text as now. the dash matches module names to its own
-  topics with a lookup table, so names don't have to match anything exactly, and kdot can add
+  topics with a lookup table, so names don't have to match anything exactly, and kathiir can add
   or rename modules later.
 - **don't rename or remove fields** on `flights` without checking the dash brief; adding is fine.
 
-**kdot's starting module list** (cfa level 1, 2027 syllabus; kdot may change it, so keep it as
+**kathiir's starting module list** (cfa level 1, 2027 syllabus; kathiir may change it, so keep it as
 easy to edit as drish's list):
 
 quantitative methods · economics · corporate finance · financial statement analysis ·
@@ -282,12 +288,12 @@ equities · fixed income · derivatives · alternatives · portfolio management 
 mixed questions · mock exam
 
 "mixed questions" is practice across earlier topics, "mock exam" is a timed mock. like drish,
-kdot can add more modules in the app.
+kathiir can add more modules in the app.
 
-## parked (don't start without kdot's go-ahead)
+## parked (don't start without kathiir's go-ahead)
 
 - **plane-down view.** the "centre the globe on a lat/lng" maths is now solved and tested
-  (`solveRotation`), so this is unblocked when kdot wants it.
+  (`solveRotation`), so this is unblocked when kathiir wants it.
 - **layovers and transits.** turns a flight into multiple legs, a real data-model change.
   pause covers most of the long-haul need for now.
 - **to-do list.** fully separate: its own collection, rules and screen.

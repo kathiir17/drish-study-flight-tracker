@@ -1,22 +1,43 @@
 # Drish's view, recorded: everything she sees and what a landing saves, as one JSON dump.
 #
 #   python3 tests/her_view.py old  out.json   # her flights only, modules as plain names (the app before two pilots)
-#   python3 tests/her_view.py new  out.json   # the same + kdot's flights and modules mixed into the database
-#   python3 tests/her_view.py new  out.json --kathiir-pilot   # (sanity: run as kdot, must DIFFER)
+#   python3 tests/her_view.py new  out.json   # the same + kathiir's flights and modules mixed into the database
+#   python3 tests/her_view.py new  out.json --kathiir-pilot   # (sanity: run as kathiir, must DIFFER)
 #
-# The two dumps must be identical: kdot's data must never leak into her passes, stats, map,
+# The two dumps must be identical: kathiir's data must never leak into her passes, stats, map,
 # suggestions, modules or "you're here", and her landing must save exactly the same fields.
-# The only expected difference is `saved_seq`: seq counts ALL flights (kdot's too).
+# The only expected difference is `saved_seq`: seq counts ALL flights (kathiir's too).
 # To record `old` from an earlier version, serve that version elsewhere, e.g.
 #   git worktree add /tmp/old <commit> && (cd /tmp/old && python3 -m http.server 8766 --bind 127.0.0.1 &)
 #   BASE=http://127.0.0.1:8766/ python3 tests/her_view.py old old.json
 # Run both on the same day (stats depend on today's date).
 # Uses the fake database (db.js swapped), so the live data is never touched.
-import sys, os, json, datetime
+#
+# Since live planes (28 dec 2026) her globe shows kathiir's plane on purpose, so compare with:
+#   python3 tests/her_view.py compare old.json new.json
+# which allows only that (ALLOWED below) and `saved_seq`; anything else fails.
+import sys, os, re, json, datetime
 from playwright.sync_api import sync_playwright
 import quiet  # noqa: F401  (mutes the chimes)
 
 MODE, OUT = sys.argv[1], sys.argv[2]
+if MODE == "compare":
+    a, z = json.load(open(sys.argv[2])), json.load(open(sys.argv[3]))
+    RIM = {"btn-mine", "btn-mine:hidden", "btn-other", "btn-other:hidden"}   # the two rim buttons: each is itself, its icon and the icon's path
+    ALLOWED = {
+        "saved_seq": lambda x, y: True,
+        "ids_start": lambda x, y: x == [i for i in y if i not in RIM],
+        "ids_end": lambda x, y: x == [i for i in y if i not in RIM],
+        "elements_start": lambda x, y: y == x + 6,
+        "localStorage_keys": lambda x, y: x == [k for k in y if k != "otherSeen"],
+    }
+    for d in (a, z):   # the version line changes with every release
+        for k in d:
+            if k.startswith("stats_"): d[k] = re.sub(r"version \S+", "version", d[k])
+    bad = [k for k in sorted(a.keys() | z.keys()) if a.get(k) != z.get(k) and not (k in ALLOWED and ALLOWED[k](a[k], z[k]))]
+    print("differs as expected:", [k for k in a if a[k] != z.get(k) and k not in bad])
+    for k in bad: print("UNEXPECTED", k, "\n  old:", repr(a.get(k))[:400], "\n  new:", repr(z.get(k))[:400])
+    sys.exit(print("HER VIEW CHANGED") or 1 if bad else print("her view is unchanged"))
 AS_KATHIIR = "--kathiir-pilot" in sys.argv
 BASE = os.environ.get("BASE", "http://127.0.0.1:8765/") + ("?pilot=kathiir" if AS_KATHIIR else "")
 
@@ -41,7 +62,7 @@ HERS = [
     fl("h2", 2, "singapore", "mumbai", 3900, 20, 250),
     {"id": "h1", "seq": 1, "from": "jaffna", "to": "singapore", "km": 2580, "dur": "2h 52m", "realDur": None, "date": "02/07/2026"},
 ]
-# kdot's: newest seqs, new cities, this week, his modules: any leak changes her dump
+# kathiir's: newest seqs, new cities, this week, his modules: any leak changes her dump
 HIS = [
     fl("k3", 10, "tokyo", "seoul", 1160, 0, 90, "ethics", "kathiir"),
     fl("k2", 8, "new york", "boston", 300, 1, 600, "fixed income", "kathiir"),
@@ -64,6 +85,10 @@ window.DB = {
   loadModules: async () => %s,
   addModule: async (n, p) => { window.__addedModules.push([n, p]); return n; },
   saveProgress: async p => { window.__progress.push(JSON.parse(JSON.stringify(p))); },
+  saveLive: async () => {},
+  watchFlights: cb => cb(flights),
+  watchLive: (who, cb) => cb({ flightId: 'k9', from: 'tokyo', to: 'sydney', startedAt: new Date(Date.now() - 3600000), virtMs: 0,
+                               lastT: new Date(Date.now() - 3600000), speed: 1, state: 'flying' }, true),
 };
 window.dispatchEvent(new Event('db-ready'));
 """ % (json.dumps(flights), json.dumps(modules))

@@ -1017,18 +1017,19 @@ function drawCities() {
       ctx.fillStyle = hexA(hereCol, 0.25);
       ctx.beginPath(); ctx.arc(p.sx, p.sy, r + 4, 0, Math.PI * 2); ctx.fill();
     }
+    const theirs = c === otherParked;   // the other pilot's plane stands here instead of the dot (drawOther)
     if (isTo) {
       ctx.fillStyle = '#ffbd5a'; ctx.shadowColor = 'rgba(255,189,90,0.8)'; ctx.shadowBlur = 10;
       ctx.beginPath(); ctx.arc(p.sx, p.sy, r, 0, Math.PI * 2); ctx.fill(); ctx.shadowBlur = 0;
     } else if (isFrom) {
       ctx.strokeStyle = c === youHere ? hereCol : '#8cc4ff'; ctx.lineWidth = 2;
       ctx.beginPath(); ctx.arc(p.sx, p.sy, r + 1, 0, Math.PI * 2); ctx.stroke();
-    } else {
+    } else if (!theirs) {
       ctx.fillStyle = c === hoverCity || c === pressedCity ? '#ffffff' : c === youHere ? hereCol : 'rgba(220,235,255,0.75)';
       ctx.beginPath(); ctx.arc(p.sx, p.sy, r, 0, Math.PI * 2); ctx.fill();
     }
-    const must = isFrom || isTo || c === hoverCity || c === pressedCity || c === youHere;
-    if (showAll || must) labels.push({ c, p, r, must, color: isTo ? '#ffd79a' : c === youHere ? '#f3f7ff' : isFrom ? '#cfe6ff' : 'rgba(235,242,255,0.92)' });
+    const must = isFrom || isTo || c === hoverCity || c === pressedCity || c === youHere || theirs;
+    if (showAll || must) labels.push({ c, p, r, must, color: isTo ? '#ffd79a' : c === youHere || theirs ? '#f3f7ff' : isFrom ? '#cfe6ff' : 'rgba(235,242,255,0.92)' });
   }
   // Names after all the dots. With many cities close together, a name that would overlap one
   // already drawn is skipped (zoom in further to see it). The chosen/hovered ones go first and
@@ -1036,13 +1037,14 @@ function drawCities() {
   ctx.font = FONT_LABEL;
   labels.sort((a, b) => b.must - a.must);
   for (const { c, p, r, must, color } of labels) {
-    const lx = p.sx + r + 5, ly = p.sy + 4;
-    const box = { c, x0: p.sx - r, x1: lx + ctx.measureText(c.n).width, y0: ly - 12, y1: ly + (c === youHere ? 16 : 4) };
-    if (!must && labelBoxes.some(b => box.x0 < b.x1 + 3 && box.x1 + 3 > b.x0 && box.y0 < b.y1 && box.y1 > b.y0)) continue;
+    const captions = [c === youHere && ['you’re here', HERE_CAPTION[pilot()]],
+                      c === otherParked && [`${pilotName(OTHER)}’s here`, HERE_CAPTION[OTHER]]].filter(Boolean);
+    const lx = p.sx + (c === otherParked ? Math.max(r, 9) : r) + 5, ly = p.sy + 4;
+    const box = { c, x0: p.sx - r, x1: lx + ctx.measureText(c.n).width, y0: ly - 12, y1: ly + 4 + 12 * captions.length };
+    if (!must && [...labelBoxes, ...otherBoxes].some(b => box.x0 < b.x1 + 3 && box.x1 + 3 > b.x0 && box.y0 < b.y1 && box.y1 > b.y0)) continue;
     drawLabel(c.n, lx, ly, color);
-    if (c === youHere) {   // a little caption under the name
-      drawLabel('you’re here', lx, ly + 13, HERE_CAPTION[pilot()], FONT_HERE); ctx.font = FONT_LABEL;
-    }
+    captions.forEach(([text, col], i) => drawLabel(text, lx, ly + 13 + 12 * i, col, FONT_HERE));   // little lines under the name
+    ctx.font = FONT_LABEL;
     labelBoxes.push(box);
   }
 }
@@ -1061,28 +1063,49 @@ function drawRoute(from, to, prog, withPlane, paused, t) {
     strokePath(flown); ctx.strokeStyle = 'rgba(255,189,90,0.18)'; ctx.lineWidth = 8; ctx.stroke();
     strokePath(flown); ctx.strokeStyle = '#ffbd5a'; ctx.lineWidth = 2.4; ctx.stroke();
   }
-  if (!withPlane) return;
+  if (withPlane) drawRoutePlane(a, b, prog, paused, t, pilotOf(flight));
+}
+// How a plane lies on the globe: flat on the surface, nose along the route from a to b, so near
+// the edge it's seen from the side, like everything else there. Returns the canvas matrix that
+// turns the plane's shape (nose along +x) that way. Right at the edge it would thin to a line, so
+// it never gets flatter than PLANE_FLAT.
+const PLANE_FLAT = 0.5;
+function planePose(a, b, prog) {
+  const P = slerp(a, b, prog), q = slerp(a, b, Math.min(1, prog + 0.004)), back = slerp(a, b, Math.max(0, prog - 0.004));
+  let F = q.map((v, i) => v - back[i]);                          // forward, kept level with the ground
+  const up = F[0]*P[0] + F[1]*P[1] + F[2]*P[2];
+  F = F.map((v, i) => v - up * P[i]);
+  const n = Math.hypot(...F) || 1; F = F.map(v => v / n);
+  const W = [P[1]*F[2] - P[2]*F[1], P[2]*F[0] - P[0]*F[2], P[0]*F[1] - P[1]*F[0]];   // out along a wing
+  const onScreen = v => { const s = project(...v); return [(s.sx - CX) / R, (s.sy - CY) / R]; };
+  const p = onScreen(P), z = Math.max(0.001, project(...P).z), d = Math.hypot(...p);
+  const m = [onScreen(F), onScreen(W)];
+  if (d > 1e-6 && z < PLANE_FLAT) {                              // squashed towards the edge: ease it back out
+    const ux = p[0] / d, uy = p[1] / d;
+    for (const v of m) { const along = (v[0]*ux + v[1]*uy) * (PLANE_FLAT / z - 1); v[0] += along * ux; v[1] += along * uy; }
+  }
+  return [...m[0], ...m[1]];
+}
+// `who`'s plane, `prog` of the way from a to b (unit vectors), facing its heading.
+function drawRoutePlane(a, b, prog, paused, t, who) {
   const p = project(...slerp(a, b, prog));
   if (!p.vis) return;
-  const q = project(...slerp(a, b, Math.min(1, prog + 0.004)));
-  const back = project(...slerp(a, b, Math.max(0, prog - 0.004)));
-  const ang = Math.atan2(q.sy - back.sy, q.sx - back.sx);
   if (paused) {   // a slow pulse round the plane, so it's clear the flight is holding
     const k = reduceMotion.matches ? 0.5 : ((t || 0) / 1800) % 1;
     ctx.strokeStyle = `rgba(168,183,207,${(0.55 * (1 - k)).toFixed(3)})`; ctx.lineWidth = 1.5;
     ctx.beginPath(); ctx.arc(p.sx, p.sy, 10 + k * 18, 0, Math.PI * 2); ctx.stroke();
   }
-  drawPlane(p.sx, p.sy, ang, paused ? null : 'rgba(255,189,90,0.9)', paused ? '#a8b7cf' : PLANE_COLOURS[pilotOf(flight)]);
+  drawPlane(p.sx, p.sy, planePose(a, b, prog), paused ? null : 'rgba(255,189,90,0.9)', paused ? '#a8b7cf' : PLANE_COLOURS[who]);
 }
-// Each pilot's plane: drish forest green, kdot crimson. The glow and contrail are gold for both.
+// Each pilot's plane: drish forest green, kathiir crimson. The glow and contrail are gold for both.
 const PLANE_COLOURS = { drish: '#2f8f4e', kathiir: '#ff4057' };
 // "you're here" (dot, pulse and caption) in the same colours; the green is a little brighter,
 // because plane green gets lost on the land in something this small
 const HERE_COLOURS = { drish: '#4db56c', kathiir: '#ff4057' };
 const HERE_CAPTION = { drish: '#9fdcb0', kathiir: '#ff9aa6' };
-function drawPlane(x, y, ang, glow, fill) {
+function drawPlane(x, y, pose, glow, fill) {   // pose: see planePose
   ctx.save();
-  ctx.translate(x, y); ctx.rotate(ang);
+  ctx.transform(...pose, x, y);
   ctx.shadowColor = glow || 'rgba(0,0,0,0)'; ctx.shadowBlur = glow ? 12 : 0;
   ctx.fillStyle = fill;
   ctx.beginPath();   // a small plane, nose pointing along +x
@@ -1424,6 +1447,7 @@ function scheduleNotes(ac, type) {
     else if (type === 'landing') notes = [{f:523,d:0.25},{f:523,d:0.25},{f:523,d:0.25},{f:659,d:0.5},{f:523,d:0.5},{f:659,d:0.5},{f:784,d:0.8}];
     else if (type === 'break')   notes = [{f:523,d:0.5},{f:392,d:0.5}];
     else if (type === 'resume')  notes = [{f:392,d:0.5},{f:523,d:0.5},{f:659,d:0.5}];
+    else if (type === 'other')   notes = [{f:587,d:0.35},{f:784,d:0.6}];   // the other pilot took off
     let t = ac.currentTime;
     notes.forEach(({f,d}) => {
       const osc = ac.createOscillator();
@@ -1440,12 +1464,12 @@ function scheduleNotes(ac, type) {
 }
 
 // ── Pilots ────────────────────────────────────────────────
-// Two people fly: drish and kdot. There's no sign-in: each device remembers who flies on it
-// (localStorage 'pilot', only ever set on kdot's devices). EVERY device is drish's unless it
-// was switched to kdot, by opening the link ?pilot=kathiir (?pilot=drish switches back) or by
+// Two people fly: drish and kathiir. There's no sign-in: each device remembers who flies on it
+// (localStorage 'pilot', only ever set on kathiir's devices). EVERY device is drish's unless it
+// was switched to kathiir, by opening the link ?pilot=kathiir (?pilot=drish switches back) or by
 // the hidden switch (tap the version line in stats 5 times; needed for home-screen apps, which
 // keep their own storage). Nothing about pilots ever shows on her devices.
-// In the database kdot's flights and modules carry pilot: "kathiir"; drish's never carry a
+// In the database kathiir's flights and modules carry pilot: "kathiir"; drish's never carry a
 // `pilot` field, so all her old data stays hers, untouched. Every view shows only the device
 // pilot's flights (`isMine`), except `seq`, which counts everyone's flights.
 const PILOT_KEY = 'pilot';
@@ -1486,7 +1510,7 @@ function versionTapped() {
     location.reload();
   });
 }
-function pilotName(p) { return p === 'kathiir' ? 'kdot' : 'drish'; }
+function pilotName(p) { return p === 'kathiir' ? 'kathiir' : 'drish'; }
 
 // ── Pomodoro ──────────────────────────────────────────────
 // Runs on real wall-clock time from takeoff. The phase is worked out from the clock (not
@@ -1527,7 +1551,23 @@ const BREAK_MSG = 'break time. step away 🧘';
 const PAUSED_MSG = 'paused. take your time ☕';
 const pillEl = $('pill');
 let pillTarget = '', pillTimer = null;
-function setPill(text) {   // crossfade to new text
+// A note (news of the other pilot) covers the usual message for a few seconds, on any tab.
+// Messages set meanwhile wait underneath and show when it ends.
+const NOTE_MS = 8000;
+let pillUnder = '', pillNote = null, noteTimer = null;
+function setPill(text) { pillUnder = text; if (pillNote === null) showPill(text); }
+function showNote(text) {
+  pillNote = text;
+  document.body.classList.add('has-note');
+  showPill(text);
+  clearTimeout(noteTimer);
+  noteTimer = setTimeout(() => {
+    pillNote = null;
+    document.body.classList.remove('has-note');
+    showPill(pillUnder);
+  }, NOTE_MS);
+}
+function showPill(text) {   // crossfade to new text
   if (text === pillTarget) return;
   pillTarget = text;
   if (!pillEl.textContent || reduceMotion.matches) { pillEl.textContent = text; return; }
@@ -1634,6 +1674,7 @@ function launch(s, restored) {
   cam.lastInteract = performance.now();
   renderState();
   tick();
+  if (flight && !flight.landed) reportLive(flight, flight.paused ? 'paused' : 'flying');   // after a refresh too, in case the last one was lost
 }
 
 function tick() {
@@ -1672,7 +1713,8 @@ function land() {
 
 function stopFlight() {
   if (flight && !flight.landed) {
-    reportProgress(flight, 'stopped', activeMs(Date.now()));   // kdot's study time still counts
+    reportProgress(flight, 'stopped', activeMs(Date.now()));   // kathiir's study time still counts
+    reportLive(flight, 'stopped');
     dropLivePass();
   }
   flight = null; pomo = null;
@@ -1691,6 +1733,7 @@ function pauseFlight() {
   flight.paused = true; flight.pausedAt = now;
   persistFlight();
   reportProgress(flight, 'paused', activeMs(now));
+  reportLive(flight, 'paused');
   renderState();
 }
 function resumeFlight() {
@@ -1701,12 +1744,13 @@ function resumeFlight() {
   if (pomo) { pomo.start = now; pomo.onBreak = false; }
   persistFlight();
   reportProgress(flight, 'flying', activeMs(now));
+  reportLive(flight, 'flying');
   renderState();
   tick();
 }
 
-// ── Study time so far (kdot's flights only) ───────────────
-// kdot's dash counts his study hours from his flights. So a long flight counts before it lands
+// ── Study time so far (kathiir's flights only) ───────────────
+// kathiir's dash counts his study hours from his flights. So a long flight counts before it lands
 // (paused for a day, or stopped), his app also keeps progress/{flightId} up to date: at
 // takeoff, pause, resume, stop and landing, every 10 minutes of study, and when the app goes
 // to the background. realMin = real study time, pauses left out (same as a landed flight's).
@@ -1740,6 +1784,7 @@ speedBtns.forEach(b => b.addEventListener('click', () => {
   flight.speed = chosenSpeed;
   if (flight.speed > 1) flight.sped = true;
   persistFlight();
+  reportLive(flight, flight.paused ? 'paused' : 'flying');
   $('fl-real').hidden = flight.speed === 1;
   tick();
 }));
@@ -1763,11 +1808,185 @@ function onReturn() {
   checkSize();
   setTimeout(checkSize, 300);   // iOS can settle its sizes a moment after showing the page
   tick();
+  announceOther();
   checkForUpdate();
 }
 document.addEventListener('visibilitychange', onReturn);
 window.addEventListener('pageshow', onReturn);
 window.addEventListener('focus', onReturn);
+
+// ── The other pilot ───────────────────────────────────────
+// Each pilot's globe shows the other's plane: flying its route, or parked where they last
+// landed. live/{pilot} holds their flight in the air (route, speed and clock; never the module),
+// written by reportLive on every change and only then: this app works out where the plane is now
+// from the clock, exactly as for its own flight. Never on the map tab.
+const OTHER = pilot() === 'kathiir' ? 'drish' : 'kathiir';
+const OVERDUE_MS = 24 * 3600000;      // how long to trust a landing that was never reported
+const OTHER_SEEN_KEY = 'otherSeen';   // the last of their flights announced here (once each)
+const other = { live: null, prof: null, last: null, pending: null,   // last = the city they last landed in
+                shown: null, shownAt: 0, ghost: null };
+
+function reportLive(f, state) {
+  if (!f || f.model !== 2) return;
+  const l = { flightId: f.id, from: f.from.n, to: f.to.n, startedAt: new Date(f.startT),
+              virtMs: state === 'landed' ? f.totalMs : Math.max(0, f.virtMs), lastT: new Date(state === 'landed' ? f.landT : f.lastT), speed: f.speed, state };
+  dbReady.then(DB => DB.saveLive && DB.saveLive(f.pilot, l)).catch(e => console.error(e));
+}
+
+// Where they are now: { from, to, frac, paused } in the air, { city } parked, or null.
+function otherPlace(now) {
+  const l = other.live;
+  if (l && (l.state === 'flying' || l.state === 'paused')) {
+    const paused = l.state === 'paused';
+    // their clock may be a little ahead of this one: never before the last change
+    const virt = l.virtMs + (paused ? 0 : Math.max(0, now - l.lastT) * l.speed);
+    if (virt < other.prof.totalMs) return { from: l.from, to: l.to, frac: profileAt(other.prof, virt).frac, paused };
+    // it must have landed, but their app is closed (it saves the landing when it's next opened)
+    const landT = l.lastT.getTime() + (other.prof.totalMs - l.virtMs) / l.speed;
+    if (now - landT < OVERDUE_MS) return { city: l.to };
+  }
+  return other.last ? { city: other.last } : null;
+}
+// Parked: their plane stands on the city, nose to the north, and the city's name gets a line under
+// it (drawCities). When a flight ends its route fades away; after a stop the plane also fades from
+// where it was and back in where they're parked, rather than jumping.
+const FADE_MS = 900;
+let otherBoxes = [];      // where the plane and its tag were drawn this frame: city names keep clear (drawCities)
+let otherParked = null;   // the city they're parked in, while that's shown
+function drawOther(t) {
+  otherBoxes = []; otherParked = null;
+  const at = activeView === 'map' ? null : otherPlace(Date.now());
+  const now = performance.now(), was = other.shown;
+  if (was && was.from && now - other.shownAt < 500 && !(at && at.from === was.from && at.to === was.to) && !reduceMotion.matches) {
+    other.ghost = { at: was, t0: now, moved: !!at && at.city !== was.to };
+  }
+  other.shown = at; other.shownAt = now;
+  let k = 1;
+  if (other.ghost) {
+    k = (now - other.ghost.t0) / FADE_MS;
+    if (k >= 1 || !at) { other.ghost = null; k = 1; }
+    else {
+      ctx.save(); ctx.globalAlpha = 1 - k; drawOtherFlight(other.ghost.at, t, other.ghost.moved); ctx.restore();
+      if (!other.ghost.moved) k = 1;   // it landed: the plane is already there
+    }
+  }
+  if (!at) return;
+  ctx.save(); ctx.globalAlpha = k;
+  if (at.city) {
+    const { lat, lng } = at.city, P = ll2xyz(lat, lng), p = project(...P);
+    otherParked = at.city;
+    if (p.vis) drawPlane(p.sx, p.sy, planePose(P, ll2xyz(lat > 89 ? lat - 1 : lat + 1, lng), 0), null, PLANE_COLOURS[OTHER]);
+  } else drawOtherFlight(at, t, true);
+  ctx.restore();
+}
+function drawOtherFlight(at, t, withPlane) {   // the same route as her own, but thinner and fainter
+  const a = ll2xyz(at.from.lat, at.from.lng), b = ll2xyz(at.to.lat, at.to.lng), P = slerp(a, b, at.frac), p = project(...P);
+  const steps = 120, cut = Math.floor(steps * at.frac);
+  const pts = Array.from({ length: steps + 1 }, (_, i) => slerp(a, b, i / steps));
+  ctx.lineCap = 'round';
+  ctx.setLineDash([2, 6]); strokePath([P, ...pts.slice(cut + 1)]);
+  ctx.strokeStyle = 'rgba(235,242,255,0.26)'; ctx.lineWidth = 1.1; ctx.stroke();
+  ctx.setLineDash([]);
+  strokePath([...pts.slice(0, cut + 1), P]); ctx.strokeStyle = 'rgba(255,189,90,0.5)'; ctx.lineWidth = 1.5; ctx.stroke();
+  if (!withPlane || !p.vis) return;
+  drawRoutePlane(a, b, at.frac, at.paused, t, OTHER);
+  const tag = `${pilotName(OTHER)} ${at.paused ? '· paused' : '→ ' + at.to.n}`, x = p.sx, y = p.sy;
+  ctx.textAlign = 'center';
+  drawLabel(tag, x, y - 15, HERE_CAPTION[OTHER], FONT_HERE);
+  const half = ctx.measureText(tag).width / 2;
+  ctx.textAlign = 'start';
+  otherBoxes = [{ x0: x - 9, x1: x + 9, y0: y - 9, y1: y + 9 }, { x0: x - half, x1: x + half, y0: y - 25, y1: y - 12 }];
+}
+
+// ── Planes out of sight ──
+// A plane round the back (or, zoomed in, outside the circle) gets a small button on the globe's
+// rim, on the side it's nearest to; tapping it turns the globe there. One for this pilot
+// (flying or "you're here"), one for the other. If both are the same way, the other's moves along a little.
+const RIM_GAP = 32;   // px between the two
+function placeOf(at) {   // → the point on the Earth
+  return at.city ? ll2xyz(at.city.lat, at.city.lng)
+    : slerp(ll2xyz(at.from.lat, at.from.lng), ll2xyz(at.to.lat, at.to.lng), at.frac);
+}
+// This pilot: their flight, where it just landed, or the "you're here" city while that's marked.
+function ownPlace(now) {
+  if (flight && !flight.landed) return { from: flight.from, to: flight.to, frac: flightState(now).frac, paused: flight.paused };
+  const city = flight ? flight.to : youHereNow();
+  return city ? { city } : null;
+}
+function drawRims() {
+  const now = Date.now(), map = activeView === 'map';
+  const mine = placeRim($('btn-mine'), map ? null : ownPlace(now), flight ? pilotOf(flight) : pilot(), null);
+  placeRim($('btn-other'), map ? null : otherPlace(now), OTHER, mine);
+}
+function placeRim(btn, at, who, avoid) {   // → its angle on the rim, or null when hidden
+  const p = at && project(...placeOf(at));
+  btn.hidden = !p || p.vis;
+  if (btn.hidden) return null;
+  const dx = p.sx - CX, dy = p.sy - CY, r = baseR + 4;
+  let ang = Math.hypot(dx, dy) < 1 ? -Math.PI / 2 : Math.atan2(dy, dx);   // exactly behind: the top will do
+  if (avoid !== null) {
+    const gap = RIM_GAP / r, d = wrapAngle(ang - avoid);
+    if (Math.abs(d) < gap) ang = avoid + (d < 0 ? -gap : gap);
+  }
+  btn.style.transform = `translate(${(CX + Math.cos(ang) * r).toFixed(1)}px, ${(CY + Math.sin(ang) * r).toFixed(1)}px)`;
+  btn.style.setProperty('--plane', at.paused ? '#a8b7cf' : HERE_COLOURS[who]);
+  return ang;
+}
+function turnTo(at) {
+  if (!at) return;
+  interacted();                 // (in flight, the globe drifts back to the route as usual)
+  cam.vx = cam.vy = 0; cam.anchor = null;
+  cam.auto = viewCentredOn(placeOf(at), Math.min(cam.tZoom, 2));
+}
+$('btn-other').setAttribute('aria-label', `turn the globe to ${pilotName(OTHER)}`);
+$('btn-other').title = `turn to ${pilotName(OTHER)}`;
+$('btn-other').addEventListener('click', () => turnTo(otherPlace(Date.now())));
+$('btn-mine').addEventListener('click', () => turnTo(ownPlace(Date.now())));
+
+// Where they last landed, kept up to date as flights are saved or deleted on any device. Read
+// apart from loadMine, which keeps their flights out of every view.
+function onFlights(list) {
+  const f = list.filter(x => !isMine(x) && findCity(x.to)).sort((a, b) => b.seq - a.seq)[0];
+  other.last = f ? findCity(f.to) : null;
+}
+
+function onOtherLive(l, fresh) {
+  const was = other.live;
+  const from = l && findCity(l.from), to = l && findCity(l.to);
+  other.live = null;
+  if (from && to && from !== to) {
+    other.live = { ...l, from, to };
+    other.prof = buildProfile(routeKm(from, to));
+    if (l.state === 'landed' && was && was.flightId === l.flightId && was.state !== 'landed') other.last = to;   // in case the flight list is a moment behind
+  }
+  if (fresh) { other.pending = other.live; announceOther(); }   // only the server's answer is news, not this device's old copy
+}
+// Tell the viewer about a takeoff, once per flight: as it happens (with a chime, unless they're
+// mid-flight themselves), or when they next look, if it was in the last day.
+function announceOther() {
+  const l = other.pending;
+  if (!l || document.hidden) return;   // in the background: kept for when they come back
+  other.pending = null;
+  let seen = null;
+  try { seen = localStorage.getItem(OTHER_SEEN_KEY); } catch(e) {}
+  if (seen === l.flightId || other.seen === l.flightId) return;
+  const age = Date.now() - l.startedAt, name = pilotName(OTHER);
+  const inAir = l.state !== 'landed' && l.state !== 'stopped';
+  other.seen = l.flightId;
+  try { localStorage.setItem(OTHER_SEEN_KEY, l.flightId); } catch(e) {}
+  if (l.state === 'stopped' || age > 24 * 3600000) return;
+  if (inAir && age < 90000) {
+    showNote(`${name} took off for ${l.to.n} ✈`);
+    if (uiState() !== 'flying') playChime('other');
+  } else if (inAir && !otherPlace(Date.now()).city) showNote(`${name} is on the way to ${l.to.n} ✈`);
+  else showNote(age < 90000 ? `${name} flew to ${l.to.n} ✈` : `${name} flew to ${l.to.n} while you were away`);
+}
+function watchOther() {
+  dbReady.then(DB => {
+    if (DB.watchFlights) DB.watchFlights(onFlights);
+    if (DB.watchLive) DB.watchLive(OTHER, onOtherLive);
+  }).catch(e => console.error(e));
+}
 
 // ── Updates ───────────────────────────────────────────────
 // GitHub Pages lets devices cache files for 10 minutes, and a home-screen app often just
@@ -1778,7 +1997,7 @@ window.addEventListener('focus', onReturn);
 // RULE: every release changes the version in index.html (all three ?v= tags; tests check).
 const APP_VERSION = ((document.querySelector('script[src*="app.js"]') || {}).src || '').match(/[?&]v=([\w.-]+)/)?.[1] || '';
 $('app-version').textContent = 'version ' + (APP_VERSION || 'unknown');   // stats tab: which version is this device running?
-// kdot's devices also say who they fly as (hers stay exactly as they were); 5 taps = switch pilot
+// kathiir's devices also say who they fly as (hers stay exactly as they were); 5 taps = switch pilot
 if (pilot() === 'kathiir') $('app-version').textContent += ' · ' + pilotName('kathiir');
 $('app-version').addEventListener('click', versionTapped);
 let updateCheckedAt = 0;
@@ -2293,17 +2512,17 @@ function resetStopButton() { clearTimeout(stopArmTimer); btnStop.classList.remov
 btnStop.addEventListener('click', () => {
   if (btnStop.classList.contains('armed')) { resetStopButton(); stopFlight(); return; }
   btnStop.classList.add('armed'); 
-  // a stopped flight isn't saved, but kdot's minutes still reach kdot's dash (see reportProgress)
-  const kdot = pilotOf(flight) === 'kathiir';
-  btnStop.classList.toggle('long', kdot);
-  btnStop.textContent = kdot ? 'stop? will still save minutes in dash' : 'stop? it won’t be saved';
+  // a stopped flight isn't saved, but kathiir's minutes still reach kathiir's dash (see reportProgress)
+  const kathiir = pilotOf(flight) === 'kathiir';
+  btnStop.classList.toggle('long', kathiir);
+  btnStop.textContent = kathiir ? 'stop? will still save minutes in dash' : 'stop? it won’t be saved';
   stopArmTimer = setTimeout(resetStopButton, 3500);
 });
 
 // ── Modules ───────────────────────────────────────────────
 // Each pilot's module list lives here (grouped, like the cities); modules they add go to the
 // database ("your modules", kept per pilot). A flight records the module's name; none =
-// uncategorised. Edit a list freely: kdot's dash matches names with its own lookup table.
+// uncategorised. Edit a list freely: kathiir's dash matches names with its own lookup table.
 const DRISH_MODULES = [
   { label: 'year 4, module a', items: ['acute medicine', 'cardiology', 'endocrinology', 'respiratory'] },
   { label: 'year 4, module b', items: ['gastroenterology & hepatology', 'gastrointestinal surgery', 'rheumatology',
@@ -2316,13 +2535,13 @@ const DRISH_MODULES = [
   { label: 'cpp', items: ['uses of medicine', 'ethics and law'] },
   { label: 'exam prep', items: ['akt', 'osce'] },
 ];
-// kdot: cfa level 1 (2027 syllabus) and practice labels
-const KDOT_MODULES = [
+// kathiir: cfa level 1 (2027 syllabus) and practice labels
+const KATHIIR_MODULES = [
   { label: 'cfa level 1', items: ['quantitative methods', 'economics', 'corporate finance', 'financial statement analysis',
                                   'equities', 'fixed income', 'derivatives', 'alternatives', 'portfolio management', 'ethics'] },
   { label: 'practice', items: ['mixed questions', 'mock exam'] },
 ];
-const MODULE_GROUPS = pilot() === 'kathiir' ? KDOT_MODULES : DRISH_MODULES;   // this device's pilot's
+const MODULE_GROUPS = pilot() === 'kathiir' ? KATHIIR_MODULES : DRISH_MODULES;   // this device's pilot's
 const BUILT_IN_MODULES = new Set(MODULE_GROUPS.flatMap(g => g.items));
 let customModules = [];
 const moduleMenu = $('module-menu'), moduleList = $('module-list'), moduleSearch = $('module-search');
@@ -2542,6 +2761,7 @@ async function saveToHistory(f, landT) {
     if (f.pilot === 'kathiir') rec.pilot = 'kathiir';   // drish's flights never carry a pilot field
     await DB.addFlight(rec);
     reportProgress(f, 'landed', f.activeMs);
+    reportLive(f, 'landed');
     // any badges this landing earned show on the landed card
     try {
       const had = earnedIds(h), now = BADGES.filter(b => earnedIds([...h, rec]).has(b.id) && !had.has(b.id));
@@ -3267,8 +3487,7 @@ function drawReplayFlight() {
   strokePath(pts); ctx.strokeStyle = hexA(col, 0.95); ctx.lineWidth = 2.2; ctx.stroke();
   const p = project(...slerp(a, b, e));
   if (!p.vis) return;
-  const q = project(...slerp(a, b, Math.min(1, e + 0.004))), back = project(...slerp(a, b, Math.max(0, e - 0.004)));
-  drawPlane(p.sx, p.sy, Math.atan2(q.sy - back.sy, q.sx - back.sx), hexA(col, 0.9), PLANE_COLOURS[pilot()]);
+  drawPlane(p.sx, p.sy, planePose(a, b, e), hexA(col, 0.9), PLANE_COLOURS[pilot()]);
 }
 
 btnReplay.addEventListener('click', () => { replay ? stopReplay() : askReplay(); });
@@ -3599,6 +3818,7 @@ function loop(t) {
   drawSky(t || 0);
   drawGlobe();
   const now = Date.now();
+  drawOther(t);   // under her own route and the cities
   if (activeView === 'map') drawMap();
   else {
     if (viewRoute && activeView === 'passes') drawRoute(viewRoute.from, viewRoute.to, 1, false);
@@ -3608,6 +3828,7 @@ function loop(t) {
     drawRecentLegs();
     drawCities();
   }
+  drawRims();
   placeFact();
   updateHud(now);
   requestAnimationFrame(loop);
@@ -3619,4 +3840,5 @@ showFactsToggle();
 renderState();
 restoreFlight();   // pick up a flight that was in the air before a refresh
 loadMine().then(setHereFrom).catch(e => console.error(e));   // where she last landed
+watchOther();
 requestAnimationFrame(loop);

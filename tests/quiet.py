@@ -1,5 +1,5 @@
 # Silence: imported by every test script so the chimes never play through the speakers
-# (kdot may be listening to music while tests run). The app's sound still runs (so the audio
+# (kathiir may be listening to music while tests run). The app's sound still runs (so the audio
 # code is exercised), but its output goes through a volume-zero node instead of the speakers.
 from playwright.sync_api import Browser
 

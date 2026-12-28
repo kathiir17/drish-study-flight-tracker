@@ -20,6 +20,9 @@ window.DB = {
   loadModules: async () => [...(window.__modules || ['anatomy revision'])],
   addModule: async (n, p) => { (window.__added = window.__added || []).push(n); (window.__addedPilot = window.__addedPilot || []).push(p ?? null); return n; },
   saveProgress: async p => { (window.__progress = window.__progress || []).push(JSON.parse(JSON.stringify(p))); },
+  saveLive: async (who, l) => { (window.__live = window.__live || []).push([who, JSON.parse(JSON.stringify(l))]); },
+  watchFlights: cb => { window.__flightsNow = list => cb(list || [...flights, ...(window.__extra || [])]); window.__flightsNow(); },
+  watchLive: (who, cb) => { window.__watching = who; window.__push = (l, fresh = true) => cb(l && { ...l, startedAt: new Date(l.startedAt), lastT: new Date(l.lastT) }, fresh); window.__push(window.__liveNow || null); },
 };
 window.dispatchEvent(new Event('db-ready'));
 """
@@ -48,10 +51,10 @@ def city_xy(page, name):
     return page.evaluate(f"(() => {{ const p = projectLL(findCity('{name}').lat, findCity('{name}').lng); return [p.sx, p.sy, p.vis]; }})()")
 
 # ── two pilots ────────────────────────────────────────
-# kdot's flight (newest seq, a city she's never been to, this week) and modules mixed in:
+# kathiir's flight (newest seq, a city she's never been to, this week) and modules mixed in:
 # her view must never show them; his must show only his. tests/her_view.py compares her
 # whole view with the app before two pilots.
-KDOT_DATA = """
+KATHIIR_DATA = """
   window.__extra = [{id:'k1', seq:50, from:'tokyo', to:'seoul', km:1160, dur:'1h 30m', realDur:null,
     date:'05/12/2026', flightMin:90, realMin:90, startedAt:'2026-12-05T09:00:00Z', endedAt:'2026-12-05T10:30:00Z',
     module:'ethics', pilot:'kathiir'}];
@@ -1148,32 +1151,32 @@ def test_sky(b):
     ctx.close()
 
 def test_pilots_drish(b):
-    print("two pilots: drish's device sees none of kdot's")
+    print("two pilots: drish's device sees none of kathiir's")
     ctx, page, errs = new_page(b, viewport={"width": 1440, "height": 900})
-    page.add_init_script(KDOT_DATA)
+    page.add_init_script(KATHIIR_DATA)
     page.goto(BASE); page.wait_for_timeout(1500)
     ok(page.evaluate("pilot()") == "drish" and page.evaluate("localStorage.getItem('pilot')") is None, "a device with no setting is drish's, and nothing is stored for it")
-    ok(page.evaluate("here && here.n") == "paris" and "seoul" not in page.evaluate("[...landedIn]"), "you're here / visited come from her flights only (not kdot's newer one)")
-    ok(page.evaluate("recentLegs.some(l => l.some(c => c.n === 'tokyo' || c.n === 'seoul'))") is False, "her recent-flights glow never includes kdot's")
+    ok(page.evaluate("here && here.n") == "paris" and "seoul" not in page.evaluate("[...landedIn]"), "you're here / visited come from her flights only (not kathiir's newer one)")
+    ok(page.evaluate("recentLegs.some(l => l.some(c => c.n === 'tokyo' || c.n === 'seoul'))") is False, "her recent-flights glow never includes kathiir's")
     page.click(".tab[data-view=passes]"); page.wait_for_timeout(1200)
-    ok(page.locator("#hist-list [data-id='k1']").count() == 0 and "seoul" not in page.inner_text("#view-passes"), "her passes: no kdot flight")
+    ok(page.locator("#hist-list [data-id='k1']").count() == 0 and "seoul" not in page.inner_text("#view-passes"), "her passes: no kathiir flight")
     page.click(".tab[data-view=map]"); page.wait_for_timeout(800)
-    ok(not any(f[1] == "seoul" for f in page.evaluate("mapState.all.map(f => [f.from.n, f.to.n])")), "her map: no kdot route")
+    ok(not any(f[1] == "seoul" for f in page.evaluate("mapState.all.map(f => [f.from.n, f.to.n])")), "her map: no kathiir route")
     page.click(".tab[data-view=stats]"); page.wait_for_timeout(800)
     st = page.inner_text("#view-stats")
-    ok("ethics" not in st and "seoul" not in st and "tokyo" not in st, "her stats: no kdot module, flight or city")
-    ok(page.inner_text("#app-version").startswith("version ") and "kdot" not in page.inner_text("#app-version"), "her version line is unchanged (no pilot shown)")
+    ok("ethics" not in st and "seoul" not in st and "tokyo" not in st, "her stats: no kathiir module, flight or city")
+    ok(page.inner_text("#app-version").startswith("version ") and "kathiir" not in page.inner_text("#app-version"), "her version line is unchanged (no pilot shown)")
     page.click(".tab[data-view=fly]")
     page.evaluate("openModuleMenu(false)"); page.wait_for_timeout(400)
     ml = page.inner_text("#module-list")
-    ok("cardiology" in ml and "anatomy revision" in ml and "fsa drills" not in ml and "quantitative methods" not in ml, "her module list: hers + her own added, none of kdot's")
+    ok("cardiology" in ml and "anatomy revision" in ml and "fsa drills" not in ml and "quantitative methods" not in ml, "her module list: hers + her own added, none of kathiir's")
     page.evaluate("closeModuleMenu()")
     fly_route(page, "london", "tokyo", "cardiology")
     page.click("#btn-pause"); page.wait_for_timeout(200); page.click("#btn-pause")
     page.click("[data-speed='10000']"); page.wait_for_timeout(6000)
     saved = page.evaluate("window.__saved")
     ok(len(saved) == 1 and "pilot" not in saved[0], "her landed flight is saved with no pilot field " + str(saved and sorted(saved[0].keys())))
-    ok(saved and saved[0]["seq"] == 51, f"seq still counts everyone's flights (kdot's newest is 50 → {saved and saved[0]['seq']})")
+    ok(saved and saved[0]["seq"] == 51, f"seq still counts everyone's flights (kathiir's newest is 50 → {saved and saved[0]['seq']})")
     ok(progress(page) == [], "her flights never write study-time progress")
     # her device: the hidden switch needs 5 quick taps, and "no" changes nothing
     page.click(".tab[data-view=stats]"); page.wait_for_timeout(500)
@@ -1182,7 +1185,7 @@ def test_pilots_drish(b):
         page.evaluate("document.getElementById('app-version').click()"); quiet_taps.append(page.is_hidden("#confirm"))
     ok(all(quiet_taps), f"1 to 4 taps on the version line: nothing happens after any of them {quiet_taps}")
     page.click("#app-version"); page.wait_for_timeout(200)
-    ok(page.is_visible("#confirm") and "kdot" in page.inner_text("#confirm"), "5 taps: asks to switch this device to kdot")
+    ok(page.is_visible("#confirm") and "kathiir" in page.inner_text("#confirm"), "5 taps: asks to switch this device to kathiir")
     page.click("#confirm-no"); page.wait_for_timeout(200)
     ok(page.evaluate("pilot()") == "drish" and page.evaluate("localStorage.getItem('pilot')") is None, "answering no leaves her device as it was")
     ok(not errs, "no console errors: " + str(errs))
@@ -1200,19 +1203,19 @@ def test_pilots_old_flight(b):
     ok(not errs, "no console errors: " + str(errs))
     ctx.close()
 
-def test_pilots_kdot(b):
-    print("two pilots: kdot's device")
+def test_pilots_kathiir(b):
+    print("two pilots: kathiir's device")
     ctx, page, errs = new_page(b, viewport={"width": 1440, "height": 900})
-    page.add_init_script(KDOT_DATA)
+    page.add_init_script(KATHIIR_DATA)
     page.goto(BASE + "?pilot=kathiir"); page.wait_for_timeout(1500)
-    ok(page.evaluate("pilot()") == "kathiir" and page.evaluate("localStorage.getItem('pilot')") == "kathiir", "?pilot=kathiir makes this device kdot's and remembers it")
+    ok(page.evaluate("pilot()") == "kathiir" and page.evaluate("localStorage.getItem('pilot')") == "kathiir", "?pilot=kathiir makes this device kathiir's and remembers it")
     ok(page.evaluate("location.search") == "", "the link is tidied out of the address bar")
     ok(page.evaluate("here && here.n") == "seoul", "his 'you're here' is his own last landing")
     page.click(".tab[data-view=passes]"); page.wait_for_timeout(1200)
     ok(page.locator("#hist-list [data-id]").count() == 1 and page.locator("#hist-list [data-id='k1']").count() == 1, "his passes: only his flight")
     page.click(".tab[data-view=stats]"); page.wait_for_timeout(800)
     ok("cardiology" not in page.inner_text("#view-stats") and "ethics" in page.inner_text("#view-stats"), "his stats: his modules only")
-    ok(page.inner_text("#app-version").endswith("· kdot"), "his version line says kdot")
+    ok(page.inner_text("#app-version").endswith("· kathiir"), "his version line says kathiir")
     page.click(".tab[data-view=fly]")
     page.evaluate("openModuleMenu(false)"); page.wait_for_timeout(400)
     ml = page.inner_text("#module-list")
@@ -1242,7 +1245,7 @@ def test_pilots_kdot(b):
     # a flight keeps its pilot over a refresh even if the device's setting went
     page.evaluate("localStorage.removeItem('pilot')")
     page.reload(); page.wait_for_timeout(1500)
-    ok(page.evaluate("pilot()") == "drish" and page.evaluate("flight && flight.pilot") == "kathiir", "after a refresh the flight is still kdot's (it took off as his)")
+    ok(page.evaluate("pilot()") == "drish" and page.evaluate("flight && flight.pilot") == "kathiir", "after a refresh the flight is still kathiir's (it took off as his)")
     page.evaluate("localStorage.setItem('pilot', 'kathiir')")
     page.reload(); page.wait_for_timeout(1500)
     page.click(".tab[data-view=stats]"); page.wait_for_timeout(300)
@@ -1298,7 +1301,7 @@ def test_pilots_planes(b):
     def near(a, z): return a and max(abs(i - j) for i, j in zip(a, z)) <= 6
     for who, query, rgb in [("drish", "", (47, 143, 78)), ("kathiir", "?pilot=kathiir", (255, 64, 87))]:
         ctx, page, errs = new_page(b, viewport={"width": 1440, "height": 900}, device_scale_factor=3)
-        page.add_init_script(KDOT_DATA)
+        page.add_init_script(KATHIIR_DATA)
         page.goto(BASE + query); page.wait_for_timeout(1500)
         page.evaluate(SPY)
         fly_route(page, "london", "new york", "ethics")
@@ -1327,7 +1330,7 @@ def test_pilots_messages(b):
     for who, query, stop, rgb in [("drish", "", "stop? it won’t be saved", (77, 181, 108)),
                                   ("kathiir", "?pilot=kathiir", "stop? will still save minutes in dash", (255, 64, 87))]:
         ctx, page, errs = new_page(b, viewport={"width": 1440, "height": 900}, device_scale_factor=3)
-        page.add_init_script(KDOT_DATA)
+        page.add_init_script(KATHIIR_DATA)
         page.goto(BASE + query); page.wait_for_timeout(2500)
         dot = page.evaluate("""() => { const p = projectLL(here.lat, here.lng), k = ctx.getTransform().a;
           return [...ctx.getImageData(Math.round(p.sx * k), Math.round(p.sy * k), 1, 1).data].slice(0, 3); }""")
@@ -1340,6 +1343,256 @@ def test_pilots_messages(b):
         ok(page.evaluate("(b => b.scrollWidth <= b.clientWidth && b.scrollHeight <= b.clientHeight)(document.getElementById('btn-stop'))"), "and the words fit the button")
         ok(not errs, "no console errors: " + str(errs))
         ctx.close()
+
+# ── live planes: the other pilot ──────────────────────
+# the fake database keeps what this device writes in __live, and __push(doc) is the other
+# pilot's flight changing. tests/live_two.py does the same with the real database code and rules.
+def live(page): return page.evaluate("window.__live || []")
+def push(page, state="flying", frm="london", to="new york", fid="o1", ago=0, virt=0, speed=1, start=None, fresh=True):
+    """their flight, last changed `ago` ms ago (and taken off then, unless `start` ms ago is given)"""
+    page.evaluate(f"""window.__push({{ flightId: '{fid}', from: '{frm}', to: '{to}', startedAt: Date.now() - {ago if start is None else start},
+      virtMs: {virt}, lastT: Date.now() - {ago}, speed: {speed}, state: '{state}' }}, {json.dumps(fresh)})""")
+def place(page):
+    return page.evaluate("""(() => { const p = otherPlace(Date.now());
+      return p && { from: p.from && p.from.n, to: p.to && p.to.n, city: p.city && p.city.n, frac: p.frac, paused: p.paused }; })()""")
+HOUR = 3600000
+SPY_OTHER = """(() => { window.__planes = []; const real = drawPlane; drawPlane = (x, y, ang, glow, fill) => { real(x, y, ang, glow, fill); window.__planes.push(fill); window.__at = [x, y]; };
+  window.__tags = []; const label = drawLabel; drawLabel = (text, ...r) => { label(text, ...r); window.__tags.push(text); };
+  window.__chimes = []; playChime = type => { window.__chimes.push(type); };
+  const sky = drawSky; drawSky = t => { window.__frame = [window.__planes, window.__tags]; window.__planes = []; window.__tags = []; sky(t); }; })()"""
+def drawn(page):   # one whole, fresh frame: the planes in drawing order, and the words on the globe
+    return page.evaluate("""new Promise(done => { let n = 4; const next = () => --n ? requestAnimationFrame(next) : done(window.__frame || [[], []]); next(); })""")
+
+def test_live_writes(b):
+    print("live planes: what each device writes")
+    for who, query in [("drish", ""), ("kathiir", "?pilot=kathiir")]:
+        ctx, page, errs = new_page(b, viewport={"width": 1440, "height": 900})
+        page.goto(BASE + query); page.wait_for_timeout(1200)
+        ok(live(page) == [], f"{who}: nothing written before takeoff")
+        fly_route(page, "london", "tokyo", "economics")
+        w = live(page)
+        ok(len(w) == 1 and w[0][0] == who and w[0][1]["state"] == "flying" and w[0][1]["flightId"] == page.evaluate("flight.id"), f"{who}: takeoff writes live/{who} once")
+        ok(set(w[0][1]) == {"flightId", "from", "to", "startedAt", "virtMs", "lastT", "speed", "state"}, "the route and the clock only, never the module")
+        page.click("[data-speed='100']")
+        ok(len(live(page)) == 2 and live(page)[-1][1]["speed"] == 100, "speed change written")
+        page.click("#btn-pause"); page.wait_for_timeout(150)
+        ok(live(page)[-1][1]["state"] == "paused", "pause written")
+        page.click("[data-speed='1']")
+        ok(live(page)[-1][1]["state"] == "paused" and live(page)[-1][1]["speed"] == 1, "a speed change while paused stays paused")
+        page.click("#btn-pause"); page.wait_for_timeout(150)
+        ok(live(page)[-1][1]["state"] == "flying", "resume written")
+        n = len(live(page)); page.wait_for_timeout(1500)
+        ok(len(live(page)) == n, "nothing written just because time passes")
+        page.reload(); page.wait_for_timeout(1200)
+        ok([x[1]["state"] for x in live(page)] == ["flying"], "a refresh mid-flight writes it once more")
+        page.click("#btn-stop"); page.click("#btn-stop")
+        ok(live(page)[-1][1]["state"] == "stopped", "stop written")
+        page.evaluate("DB.realAdd = DB.addFlight; DB.addFlight = f => new Promise(res => { window.__finishSave = () => res(DB.realAdd(f)); }); null")
+        fly_route(page, "london", "paris", "economics")
+        page.evaluate("flight.virtMs = flight.totalMs + 1; tick()"); page.wait_for_timeout(300)
+        ok(live(page)[-1][1]["state"] == "flying", "landing, save still running: not 'landed' yet")
+        page.evaluate("window.__finishSave()"); page.wait_for_timeout(300)
+        ok(live(page)[-1][1]["state"] == "landed" and live(page)[-1][0] == who, "'landed' once it's saved")
+        ok(bool(progress(page)) == (who == "kathiir"), "only kathiir's flights write study time for the dash")
+        ok(not errs, "no console errors: " + str(errs))
+        ctx.close()
+
+def test_live_place(b):
+    print("live planes: where the other plane is")
+    ctx, page, errs = new_page(b, viewport={"width": 1440, "height": 900})
+    page.add_init_script(KATHIIR_DATA)
+    page.goto(BASE); page.wait_for_timeout(1500)
+    ok(page.evaluate("window.__watching") == "kathiir", "drish's device follows kathiir")
+    ok(place(page)["city"] == "seoul", "not flying: parked where kathiir last landed")
+    total = page.evaluate("routeMs(routeKm(findCity('london'), findCity('new york')))")
+    want = page.evaluate("profileAt(buildProfile(routeKm(findCity('london'), findCity('new york'))), 2 * 3600000).frac")
+    push(page, ago=2 * HOUR)
+    ok(abs(place(page)["frac"] - want) < 1e-4, "2 h after takeoff at 1x: the same spot as the flight's own profile gives")
+    push(page, ago=HOUR, virt=HOUR)
+    ok(abs(place(page)["frac"] - want) < 1e-4, "1 h flown before the last change + 1 h since: the same")
+    push(page, ago=72000, speed=100)
+    ok(abs(place(page)["frac"] - want) < 1e-3, "72 s at 100x: the same")
+    push(page, state="paused", ago=30 * HOUR, virt=2 * HOUR)
+    p = place(page); ok(abs(p["frac"] - want) < 1e-4 and p["paused"], "paused since yesterday: still there")
+    push(page, ago=-5 * 60000, virt=2 * HOUR)
+    ok(place(page)["frac"] >= want - 1e-9, "their clock 5 minutes ahead: never drawn behind where they said they were")
+    push(page, ago=total + HOUR)
+    ok(place(page)["city"] == "new york", "landing never reported: parked where it was going")
+    push(page, ago=total + 25 * HOUR)
+    ok(place(page)["city"] == "seoul", "a day after that: back to the last saved landing")
+    push(page); push(page, state="stopped", virt=HOUR)
+    ok(place(page)["city"] == "seoul", "stopped: back where kathiir was")
+    push(page, fid="o2"); push(page, state="landed", fid="o2", virt=total)
+    ok(place(page)["city"] == "new york", "landed: parked there at once, even if the flight list is a moment behind")
+    page.evaluate("window.__flightsNow([...window.__extra, {id:'k2', seq:60, from:'seoul', to:'lima', pilot:'kathiir'}, {id:'h9', seq:70, from:'rome', to:'cairo'}])")
+    ok(place(page)["city"] == "lima", "a flight saved on any device moves them at once (and hers are ignored)")
+    page.evaluate("window.__flightsNow()")
+    ok(place(page)["city"] == "seoul", "deleted again: straight back, no refresh needed")
+    push(page, to="atlantis")
+    ok(place(page)["city"] == "seoul", "an unknown city is ignored")
+    page.evaluate("other.last = null; window.__push(null)")
+    ok(place(page) is None, "never flown: no plane")
+    page.wait_for_timeout(100)
+    ok(page.is_hidden("#btn-other"), "and no rim button")
+    ok(not errs, "no console errors: " + str(errs))
+    ctx.close()
+
+def test_live_draw(b):
+    print("live planes: drawing and the rim button")
+    for who, query, name, rgb, lands in [("drish", "", "kathiir", "#ff4057", "seoul"), ("kathiir", "?pilot=kathiir", "drish", "#2f8f4e", "paris")]:
+        ctx, page, errs = new_page(b, viewport={"width": 1440, "height": 900})
+        page.add_init_script(KATHIIR_DATA)
+        page.goto(BASE + query); page.wait_for_timeout(1800)
+        page.evaluate(SPY_OTHER)
+        page.evaluate(f"cam.auto = null; const s_ = viewCentredOn(ll2xyz(findCity('{lands}').lat, findCity('{lands}').lng), 1); rotX = s_.rotX; rotY = s_.rotY")
+        planes, tags = drawn(page)
+        ok(planes == [rgb] and f"{name}’s here" in tags and lands in tags, f"{who} sees {name} parked in {lands}, in {name}'s colour {planes}")
+        spot = page.evaluate(f"(() => {{ const p = projectLL(findCity('{lands}').lat, findCity('{lands}').lng); return Math.hypot(p.sx - window.__at[0], p.sy - window.__at[1]); }})()")
+        ok(spot < 0.01, f"standing exactly on the city, not beside it ({spot:.3f}px)")
+        ok(page.is_hidden("#btn-other"), "in view: no rim button")
+        page.evaluate("rotY += Math.PI; rotX = -rotX"); planes, tags = drawn(page)
+        ok(planes == [] and f"{name}’s here" not in tags and page.is_visible("#btn-other"), "round the back: no plane, a rim button instead")
+        home = page.evaluate("here.n")
+        page.evaluate("cam.auto = null; const h_ = viewCentredOn(ll2xyz(here.lat, here.lng), 1); rotX = h_.rotX; rotY = h_.rotY"); drawn(page)
+        ok(page.is_hidden("#btn-mine"), f"{who} parked in {home}, in view: no button for yourself")
+        page.evaluate("rotY += Math.PI; rotX = -rotX"); drawn(page)
+        ok(page.is_visible("#btn-mine"), "parked round the back: a button for yourself too")
+        page.click("#btn-mine"); page.wait_for_timeout(2500)
+        off = page.evaluate("(() => { const p = projectLL(here.lat, here.lng); return Math.hypot(p.sx - CX, p.sy - CY); })()")
+        ok(off < 5 and page.is_hidden("#btn-mine"), f"tapping it turns the globe to {home} ({off:.1f}px from the centre)")
+        page.evaluate(f"cam.auto = null; const b_ = viewCentredOn(ll2xyz(findCity('{lands}').lat, findCity('{lands}').lng), 1); rotX = -b_.rotX; rotY = b_.rotY + Math.PI")
+        page.evaluate("rotY += 0.6"); drawn(page)
+        r = page.evaluate("(() => { const r = document.getElementById('btn-other').getBoundingClientRect(); return [Math.hypot(r.x + r.width / 2 - CX, r.y + r.height / 2 - CY) / baseR, r.width]; })()")
+        ok(0.99 < r[0] < 1.05 and r[1] >= 44, f"it sits on the globe's rim and is big enough to tap {r}")
+        side = page.evaluate(f"(() => {{ const r = document.getElementById('btn-other').getBoundingClientRect(), p = projectLL(findCity('{lands}').lat, findCity('{lands}').lng); return Math.cos(Math.atan2(r.y + 22 - CY, r.x + 22 - CX) - Math.atan2(p.sy - CY, p.sx - CX)); }})()")
+        ok(side > 0.999, f"on the side {name} is nearest to ({side:.4f})")
+        page.click("#btn-other"); page.wait_for_timeout(2500)
+        planes, _ = drawn(page)
+        off = page.evaluate(f"(() => {{ const p = projectLL(findCity('{lands}').lat, findCity('{lands}').lng); return Math.hypot(p.sx - CX, p.sy - CY); }})()")
+        ok(planes == [rgb] and off < 5 and page.is_hidden("#btn-other"), f"tapping it turns the globe to {name} ({off:.1f}px from the centre)")
+        push(page, ago=3 * HOUR); page.evaluate("cam.auto = null; const v_ = viewCentredOn(ll2xyz(50, -40), 1); rotX = v_.rotX; rotY = v_.rotY")
+        planes, tags = drawn(page)
+        ok(planes == [rgb] and f"{name} → new york" in tags, "in the air: plane and where it's going")
+        push(page, state="stopped", virt=3 * HOUR); planes, tags = drawn(page)
+        ok(planes[:1] == [rgb] and page.evaluate("!!other.ghost && other.ghost.moved"), "stopped: the plane fades from where it was, rather than jumping")
+        page.wait_for_timeout(1100); planes, tags = drawn(page)
+        ok(not page.evaluate("other.ghost") and f"{name} → new york" not in tags, "and is gone from there a second later")
+        push(page, state="paused", virt=3 * HOUR); page.wait_for_timeout(100); planes, tags = drawn(page)
+        ok(planes == ["#a8b7cf"] and f"{name} · paused" in tags, "paused: grey, and says so")
+        push(page, ago=3 * HOUR)
+        fly_route(page, "paris", "toronto", "ethics"); page.evaluate("flight.virtMs = 3 * 3600000; flight.lastT = Date.now()"); page.wait_for_timeout(2500)
+        planes, _ = drawn(page)
+        ok(planes == [rgb, page.evaluate("PLANE_COLOURS[pilot()]")], f"both in the air: {name}'s first, so {who}'s own is on top {planes}")
+        # her own plane round the back: a button too, clear of the other one
+        page.evaluate("cam.auto = null; cam.lastInteract = performance.now(); setZoom(1); cam.tZoom = 1; rotY += Math.PI; rotX = -rotX"); drawn(page)
+        gap = page.evaluate("(() => { const [a, b] = ['btn-mine', 'btn-other'].map(i => document.getElementById(i).getBoundingClientRect()); return Math.hypot(a.x - b.x, a.y - b.y); })()")
+        ok(page.is_visible("#btn-mine") and page.is_visible("#btn-other") and gap > 30, f"both round the back: a button each, side by side ({gap:.0f}px apart)")
+        push(page, frm="paris", to="toronto", state="paused", virt=3 * HOUR); page.wait_for_timeout(1100)   # the very same spot
+        page.evaluate("cam.auto = null; const w_ = viewCentredOn(placeOf(ownPlace(Date.now())).map(v => -v), 1); rotX = w_.rotX + 0.4; rotY = w_.rotY + 0.4"); drawn(page)
+        gap = page.evaluate("(() => { const [a, b] = ['btn-mine', 'btn-other'].map(i => document.getElementById(i).getBoundingClientRect()); return Math.hypot(a.x - b.x, a.y - b.y); })()")
+        ok(page.is_visible("#btn-mine") and gap > 30, f"flying together, still a button each ({gap:.0f}px apart)")
+        push(page, ago=3 * HOUR)
+        ok(page.evaluate("getComputedStyle(document.getElementById('btn-mine')).color") == page.evaluate("(() => { const e = document.createElement('i'); e.style.color = HERE_COLOURS[pilot()]; document.body.append(e); const c = getComputedStyle(e).color; e.remove(); return c; })()"), f"{who}'s own in {who}'s colour")
+        page.click("#btn-mine"); page.wait_for_timeout(2500)
+        off = page.evaluate("(() => { const p = project(...placeOf(ownPlace(Date.now()))); return Math.hypot(p.sx - CX, p.sy - CY); })()")
+        ok(off < 5 and page.is_hidden("#btn-mine"), f"tapping it turns the globe to your own plane ({off:.1f}px from the centre)")
+        page.click(".tab[data-view=map]"); page.wait_for_timeout(600)
+        planes, _ = drawn(page)
+        ok(planes == [] and page.is_hidden("#btn-mine") and page.is_hidden("#btn-other"), "the map tab stays clear of it")
+        ok(not errs, "no console errors: " + str(errs))
+        ctx.close()
+
+def test_live_tilt(b):
+    print("planes lie flat on the globe")
+    ctx, page, errs = new_page(b, viewport={"width": 1440, "height": 900})
+    page.goto(BASE); page.wait_for_timeout(1200)
+    r = page.evaluate("""(() => { cam.auto = null; const out = { nose: 0, face: 0, thin: 9, wide: 0 };
+      let s = 7; const rnd = () => (s = s * 16807 % 2147483647) / 2147483647;
+      for (let i = 0; i < 400; i++) {
+        const c = CITIES[Math.floor(rnd() * CITIES.length)], d = CITIES[Math.floor(rnd() * CITIES.length)];
+        if (c === d || routeKm(c, d) > 15000) continue;
+        const a = ll2xyz(c.lat, c.lng), b = ll2xyz(d.lat, d.lng), prog = 0.05 + 0.9 * rnd(), P = slerp(a, b, prog);
+        const face = viewCentredOn(P, 1); rotX = face.rotX; rotY = face.rotY;
+        const flat = planePose(a, b, prog), size = m => { const [p, q, u, v] = m, t = p*p+q*q+u*u+v*v, det = p*v - q*u, k = Math.sqrt(Math.max(0, t*t/4 - det*det)); return [Math.sqrt(Math.max(0, t/2 - k)), Math.sqrt(t/2 + k)]; };
+        if (project(...P).z > 0.9999) out.face = Math.max(out.face, 1 - size(flat)[0], size(flat)[1] - 1);     // straight above: undistorted
+        rotX = clamp(rotX + (rnd() - 0.5) * 2, -1.4, 1.4); rotY += (rnd() - 0.5) * 2.6;
+        const z = project(...P).z; if (z < 0.02) continue;
+        const m = planePose(a, b, prog), [lo, hi] = size(m); out.thin = Math.min(out.thin, lo); out.wide = Math.max(out.wide, hi);
+        if (z > 0.55) { const p = project(...P), q = project(...slerp(a, b, prog + 0.002)); out.nose = Math.max(out.nose, Math.abs(wrapAngle(Math.atan2(m[1], m[0]) - Math.atan2(q.sy - p.sy, q.sx - p.sx)))); }
+      } return out; })()""")
+    ok(r["face"] < 0.01, f"seen from straight above, the plane keeps its shape ({r['face']:.4f})")
+    ok(r["nose"] < 0.05, f"its nose points along the route ({r['nose']:.4f} rad at worst)")
+    ok(r["thin"] > 0.49 and r["wide"] < 1.01, f"near the edge it flattens, but never past half ({r['thin']:.2f}) or bigger than normal ({r['wide']:.2f})")
+    ok(not errs, "no console errors: " + str(errs))
+    ctx.close()
+
+def test_live_news(b):
+    print("live planes: takeoff message and chime")
+    ctx, page, errs = new_page(b, viewport={"width": 1440, "height": 900})
+    page.goto(BASE); page.wait_for_timeout(1200)
+    page.evaluate(SPY_OTHER)
+    pill = lambda: page.evaluate("pillTarget")
+    chimes = lambda: page.evaluate("window.__chimes.splice(0)")
+    base = pill()
+    push(page, fresh=False)
+    ok(pill() == base and chimes() == [], "an old copy from this device isn't news")
+    push(page)
+    ok(pill() == "kathiir took off for new york ✈" and chimes() == ["other"], "takeoff: message and chime")
+    x, y, _ = city_xy(page, "madrid"); page.evaluate("onCityTap(findCity('madrid'))")
+    ok(pill() == "kathiir took off for new york ✈", "it stays up while she picks a city")
+    page.wait_for_timeout(8300)
+    ok(pill() == "now pick where you’re flying to" and not page.evaluate("document.body.classList.contains('has-note')"), "then the usual message is back, up to date")
+    push(page, state="paused", virt=1000); push(page, virt=1000)
+    ok("kathiir" not in pill() and chimes() == [], "pause and resume say nothing")
+    page.click(".tab[data-view=stats]"); push(page, fid="o2", to="seoul"); page.wait_for_timeout(700)
+    ok(pill() == "kathiir took off for seoul ✈" and page.evaluate("getComputedStyle(pillEl).opacity") == "1", "shows on the stats tab too")
+    chimes(); page.click(".tab[data-view=fly]")
+    fly_route(page, "london", "tokyo", "cardiology"); chimes()
+    push(page, fid="o3", to="rome")
+    ok(pill() == "kathiir took off for rome ✈" and chimes() == [], "she's mid-flight: message, no chime")
+    page.click("#btn-pause"); push(page, fid="o4", to="madrid")
+    ok(pill() == "kathiir took off for madrid ✈" and chimes() == [], "or paused: the same")
+    page.click("#btn-stop"); page.click("#btn-stop"); chimes()
+    push(page, state="stopped", fid="o4", to="madrid"); push(page, state="stopped", fid="o5", to="cairo")
+    ok("cairo" not in pill() and chimes() == [], "a stopped flight is never announced")
+    HIDE = "Object.defineProperty(document, 'hidden', { configurable: true, get: () => true }); null"
+    page.evaluate(HIDE); push(page, fid="o6", to="delhi", ago=10 * 60000)
+    ok("delhi" not in pill(), "app in the background: waits")
+    page.evaluate("delete document.hidden; onReturn()")
+    ok(pill() == "kathiir is on the way to delhi ✈" and chimes() == [], "on coming back: on the way, no chime")
+    page.evaluate(HIDE); push(page, state="landed", fid="o7", to="lima", ago=HOUR, start=5 * HOUR); page.evaluate("delete document.hidden; onReturn()")
+    ok(pill() == "kathiir flew to lima while you were away", "landed meanwhile: flew there while you were away")
+    push(page, state="landed", fid="o8", to="cairo", ago=26 * HOUR, start=30 * HOUR)
+    ok("cairo" not in pill(), "older than a day: not mentioned")
+    push(page, state="landed", fid="o9", to="perth", ago=0, start=5000)
+    ok(pill() == "kathiir flew to perth ✈" and chimes() == [], "a whole flight in seconds (test speeds): no 'while you were away'")
+    ctx.add_init_script("window.__liveNow = { flightId: 'o9', from: 'london', to: 'perth', startedAt: Date.now() - 5000, virtMs: 0, lastT: Date.now(), speed: 1, state: 'flying' };")
+    page.reload(); page.wait_for_timeout(1500)
+    ok("perth" not in pill(), "once per flight, even after a refresh")
+    ok(not errs, "no console errors: " + str(errs))
+    ctx.close()
+
+def test_live_iphone(b):
+    print("live planes: iphone")
+    ctx, page, errs = new_page(b, viewport={"width": 393, "height": 852}, device_scale_factor=3, is_mobile=True, has_touch=True)
+    page.add_init_script(KATHIIR_DATA)
+    page.goto(BASE); page.wait_for_timeout(1800)
+    page.evaluate("cam.auto = null; const s_ = viewCentredOn(ll2xyz(findCity('seoul').lat, findCity('seoul').lng), 2); rotX = s_.rotX; rotY = s_.rotY; setZoom(2); cam.tZoom = 2")
+    page.wait_for_timeout(300)
+    push(page, frm="tokyo", to="beijing", ago=HOUR)   # flying among the names
+    page.wait_for_timeout(1300)
+    hit = page.evaluate("labelBoxes.filter(b => otherBoxes.some(o => b.x0 < o.x1 && b.x1 > o.x0 && b.y0 < o.y1 && b.y1 > o.y0)).map(b => b.c.n)")
+    ok(page.evaluate("otherBoxes.length") == 2 and page.evaluate("labelBoxes.length") > 3 and hit == [], f"no city name is written over the plane or its tag {hit}")
+    page.evaluate("setZoom(1); cam.tZoom = 1")
+    worst = 0
+    page.evaluate("cam.auto = null; rotY += Math.PI")
+    for _ in range(12):   # all the way round: the button never leaves the screen or gets under the panel
+        page.evaluate("rotY += 0.26; cam.auto = null"); drawn(page)
+        if page.is_hidden("#btn-other"): continue
+        worst = max(worst, page.evaluate("(() => { const r = document.getElementById('btn-other').getBoundingClientRect(), d = 9; return Math.max(-(r.x + d), r.right - d - innerWidth, r.bottom - d - panelEl.getBoundingClientRect().top); })()"))
+    ok(worst <= 0, f"the rim button stays on screen and off the panel ({worst})")
+    ok(not errs, "no console errors: " + str(errs))
+    ctx.close()
 
 # ── running them ──────────────────────────────────────────
 #   behaviour.py                  every group, WORKERS at a time, slowest first

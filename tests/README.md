@@ -12,3 +12,17 @@ python3 tests/behaviour.py                          # all ~370 checks, 4 groups 
 python3 tests/behaviour.py pilots map               # only groups with these words in their name (--list shows them)
 python3 tests/screenshots.py /tmp/shots             # every state at mac / ipad / iphone sizes
 ```
+
+## both pilots at once
+
+```
+python3 tests/preview.py      # try it by hand: drish and kathiir in two tabs (ctrl+c ends it)
+python3 tests/live_two.py     # the same, automatic: takeoff to landing both ways, offline, and the rules
+```
+
+these run the real `db.js` and `firestore.rules` on google's local firestore emulator (needs the
+`firebase` command and java), with made-up flights. they can't reach the live database.
+
+`python3 tests/safari_delay.py` checks that live updates arrive straight away in safari's own engine (a
+small window opens for about 2 minutes; needs apple's `swiftc`). playwright's webkit misses this.
+`--streaming` runs it without the fix in db.js, which should fail.

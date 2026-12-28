@@ -20,6 +20,10 @@ window.DB = {
   addFlight: async f => { window.__saved.push(f); return f.id; },
   deleteFlight: async id => { const i = flights.findIndex(f=>f.id===id); if (i>=0) flights.splice(i,1); },
   loadModules: async () => ['anatomy revision'], addModule: async n => n,
+  saveLive: async () => {},   // kathiir is mid-flight, singapore → london
+  watchFlights: () => {},
+  watchLive: (who, cb) => cb({ flightId: 'k9', from: 'singapore', to: 'london', startedAt: new Date(Date.now() - 6 * 3600000), virtMs: 0,
+                               lastT: new Date(Date.now() - 6 * 3600000), speed: 1, state: 'flying' }, true),
 };
 window.dispatchEvent(new Event('db-ready'));
 """
