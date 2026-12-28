@@ -15,7 +15,7 @@ The filename must stay `index.html` for Pages to serve it.
   project). Local runs use the LIVE database.
 - Tests: `tests/` (Playwright + WebKit, fake database; see tests/README.md). Run
   `tests/behaviour.py` after every change and look at `tests/screenshots.py` output. It runs its
-  groups side by side (~90 s); `tests/behaviour.py pilots` runs just the matching groups while
+  groups side by side (~2 min); `tests/behaviour.py pilots` runs just the matching groups while
   working, but always the full set before a push.
   Playwright (Python) + WebKit are installed; no node, no Chrome on this Mac.
 - Drish uses Safari, mainly on Mac and iPad, rarely iPhone, now mostly as the home-screen /
@@ -44,7 +44,7 @@ The filename must stay `index.html` for Pages to serve it.
   hers). Every device is drish's unless switched by `?pilot=kathiir` (`?pilot=drish` back) or
   5 taps on the stats version line; localStorage `pilot` exists only on kdot's devices. Planes
   (`PLANE_COLOURS`): drish forest green, kdot crimson, both with the gold glow and trail; the map
-  replay's plane matches. Every
+  replay's plane matches, and so does "you're here" (`HERE_COLOURS`, a brighter green). Every
   view reads `loadMine()` (the device pilot's flights), never `DB.loadFlights()`, except `seq`,
   which counts everyone's. A flight keeps the pilot it took off with. Her app must look and
   behave exactly as before: `tests/her_view.py` (run `old` on the previous commit and `new` on

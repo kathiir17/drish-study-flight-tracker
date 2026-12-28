@@ -987,7 +987,7 @@ function drawCities() {
   labelBoxes = [];
   const ends = currentEnds(), labels = [];
   // "you're here": where she last landed, while she's planning (until she picks another start)
-  const youHere = youHereNow();
+  const youHere = youHereNow(), hereCol = HERE_COLOURS[pilot()];
   for (const c of CITIES) {
     const isFrom = ends.from === c, isTo = ends.to === c;
     const target = c === pressedCity ? 2.4 : c === hoverCity ? 2.0 : (isFrom || isTo) ? 1.6 : 1;
@@ -997,23 +997,23 @@ function drawCities() {
     const r = 2.4 * c.scale;
     if (c === youHere) {   // a soft ring breathing outwards (a still one with reduced motion)
       const k = reduceMotion.matches ? 0.35 : (performance.now() / 2600) % 1;
-      ctx.strokeStyle = `rgba(140,196,255,${(0.6 * (1 - k)).toFixed(3)})`; ctx.lineWidth = 1.4;
+      ctx.strokeStyle = hexA(hereCol, 0.9 * (1 - k)); ctx.lineWidth = 1.6;
       ctx.beginPath(); ctx.arc(p.sx, p.sy, r + 3 + k * 11, 0, Math.PI * 2); ctx.stroke();
-      ctx.fillStyle = 'rgba(140,196,255,0.16)';
+      ctx.fillStyle = hexA(hereCol, 0.25);
       ctx.beginPath(); ctx.arc(p.sx, p.sy, r + 4, 0, Math.PI * 2); ctx.fill();
     }
     if (isTo) {
       ctx.fillStyle = '#ffbd5a'; ctx.shadowColor = 'rgba(255,189,90,0.8)'; ctx.shadowBlur = 10;
       ctx.beginPath(); ctx.arc(p.sx, p.sy, r, 0, Math.PI * 2); ctx.fill(); ctx.shadowBlur = 0;
     } else if (isFrom) {
-      ctx.strokeStyle = '#8cc4ff'; ctx.lineWidth = 2;
+      ctx.strokeStyle = c === youHere ? hereCol : '#8cc4ff'; ctx.lineWidth = 2;
       ctx.beginPath(); ctx.arc(p.sx, p.sy, r + 1, 0, Math.PI * 2); ctx.stroke();
     } else {
-      ctx.fillStyle = c === hoverCity || c === pressedCity ? '#ffffff' : 'rgba(220,235,255,0.75)';
+      ctx.fillStyle = c === hoverCity || c === pressedCity ? '#ffffff' : c === youHere ? hereCol : 'rgba(220,235,255,0.75)';
       ctx.beginPath(); ctx.arc(p.sx, p.sy, r, 0, Math.PI * 2); ctx.fill();
     }
     const must = isFrom || isTo || c === hoverCity || c === pressedCity || c === youHere;
-    if (showAll || must) labels.push({ c, p, r, must, color: isTo ? '#ffd79a' : isFrom || c === youHere ? '#cfe6ff' : 'rgba(235,242,255,0.92)' });
+    if (showAll || must) labels.push({ c, p, r, must, color: isTo ? '#ffd79a' : c === youHere ? '#f3f7ff' : isFrom ? '#cfe6ff' : 'rgba(235,242,255,0.92)' });
   }
   // Names after all the dots. With many cities close together, a name that would overlap one
   // already drawn is skipped (zoom in further to see it). The chosen/hovered ones go first and
@@ -1026,7 +1026,7 @@ function drawCities() {
     if (!must && labelBoxes.some(b => box.x0 < b.x1 + 3 && box.x1 + 3 > b.x0 && box.y0 < b.y1 && box.y1 > b.y0)) continue;
     drawLabel(c.n, lx, ly, color);
     if (c === youHere) {   // a little caption under the name
-      drawLabel('you’re here', lx, ly + 13, 'rgba(140,196,255,0.85)', FONT_HERE); ctx.font = FONT_LABEL;
+      drawLabel('you’re here', lx, ly + 13, HERE_CAPTION[pilot()], FONT_HERE); ctx.font = FONT_LABEL;
     }
     labelBoxes.push(box);
   }
@@ -1061,6 +1061,10 @@ function drawRoute(from, to, prog, withPlane, paused, t) {
 }
 // Each pilot's plane: drish forest green, kdot crimson. The glow and contrail are gold for both.
 const PLANE_COLOURS = { drish: '#2f8f4e', kathiir: '#ff4057' };
+// "you're here" (dot, pulse and caption) in the same colours; the green is a little brighter,
+// because plane green gets lost on the land in something this small
+const HERE_COLOURS = { drish: '#4db56c', kathiir: '#ff4057' };
+const HERE_CAPTION = { drish: '#9fdcb0', kathiir: '#ff9aa6' };
 function drawPlane(x, y, ang, glow, fill) {
   ctx.save();
   ctx.translate(x, y); ctx.rotate(ang);
@@ -1523,9 +1527,9 @@ function bannerFor(now) {
   const { phase } = flightState(now), p = flightProgress(now);
   if (phase === 'runway')  return 'preparing for takeoff 🛫';
   if (phase === 'climb')   return 'wheels up — lock in 👀';
-  if (phase === 'descent') return 'starting our descent. almost there 🥰';
-  if (phase === 'landing') return 'touchdown 🛬';
-  return p >= 0.5 ? 'halfway there. ⏳' : 'stay focused. 🫡';
+  if (phase === 'descent') return 'starting our descent. almost there';
+  if (phase === 'landing') return LANDED_MSG;   // one message from touchdown on
+  return p >= 0.5 ? 'past halfway. keep going ⏳' : 'stay focused. 🫡';
 }
 function updateBanner(now) { if (flight) setPill(bannerFor(now)); }
 
@@ -2270,10 +2274,14 @@ function submitPlan(skipModuleCheck) {   // press fly from code (after the warni
 // stop: two taps, so a stray click doesn't throw away a session
 const btnStop = $('btn-stop');
 let stopArmTimer = null;
-function resetStopButton() { clearTimeout(stopArmTimer); btnStop.classList.remove('armed'); btnStop.textContent = 'stop'; }
+function resetStopButton() { clearTimeout(stopArmTimer); btnStop.classList.remove('armed', 'long'); btnStop.textContent = 'stop'; }
 btnStop.addEventListener('click', () => {
   if (btnStop.classList.contains('armed')) { resetStopButton(); stopFlight(); return; }
-  btnStop.classList.add('armed'); btnStop.textContent = 'stop? it won’t be saved';
+  btnStop.classList.add('armed'); 
+  // a stopped flight isn't saved, but kdot's minutes still reach kdot's dash (see reportProgress)
+  const kdot = pilotOf(flight) === 'kathiir';
+  btnStop.classList.toggle('long', kdot);
+  btnStop.textContent = kdot ? 'stop? will still save minutes in dash' : 'stop? it won’t be saved';
   stopArmTimer = setTimeout(resetStopButton, 3500);
 });
 

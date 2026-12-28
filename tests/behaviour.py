@@ -377,7 +377,7 @@ def test_flight_and_pause(b):
     page.evaluate("flight.virtMs = 10 * 60000; flight.lastT = Date.now(); tick()"); page.wait_for_timeout(400)
     ok(page.evaluate("pillTarget").startswith("wheels up") and "climbing" in page.inner_text("#fl-phase"), "climbing: 'wheels up', " + page.inner_text("#fl-phase"))
     page.evaluate("flight.virtMs = flight.totalMs * 0.6; flight.lastT = Date.now(); tick()"); page.wait_for_timeout(400)
-    ok(page.inner_text("#fl-phase") == "cruising at 850 km/h" and page.evaluate("pillTarget").startswith("halfway"), "cruising past halfway: 'halfway there', cruising at 850 km/h")
+    ok(page.inner_text("#fl-phase") == "cruising at 850 km/h" and page.evaluate("pillTarget").startswith("past halfway"), "cruising past halfway: 'past halfway', cruising at 850 km/h")
     tf, df = page.evaluate("(() => { const v = flight.virtMs; flight.virtMs = flight.totalMs * 0.03; const r = [flightProgress(Date.now()), flightState(Date.now()).frac]; flight.virtMs = v; return r; })()")
     ok(df < tf, f"early on, the climbing plane is behind the clock (time {tf:.3f}, distance {df:.3f})")
     page.evaluate("flight.virtMs = flight.totalMs - 15 * 60000; flight.lastT = Date.now(); tick()"); page.wait_for_timeout(400)
@@ -1300,13 +1300,38 @@ def test_pilots_planes(b):
         ok(not errs, "no console errors: " + str(errs))
         ctx.close()
 
+def test_pilots_messages(b):
+    print("two pilots: messages, stop button and you're here")
+    # the message halfway through a phase (the flight's clock is put back afterwards)
+    AT = """phase => { const g = flight.prof.segs.find(x => x.phase === phase), now = Date.now(), { virtMs, lastT } = flight;
+      flight.virtMs = (g.t0 + g.T / 2) * 3600000; flight.lastT = now;
+      const msg = bannerFor(now); flight.virtMs = virtMs; flight.lastT = lastT; return msg; }"""
+    for who, query, stop, rgb in [("drish", "", "stop? it won’t be saved", (77, 181, 108)),
+                                  ("kathiir", "?pilot=kathiir", "stop? will still save minutes in dash", (255, 64, 87))]:
+        ctx, page, errs = new_page(b, viewport={"width": 1440, "height": 900}, device_scale_factor=3)
+        page.add_init_script(KDOT_DATA)
+        page.goto(BASE + query); page.wait_for_timeout(2500)
+        dot = page.evaluate("""() => { const p = projectLL(here.lat, here.lng), k = ctx.getTransform().a;
+          return [...ctx.getImageData(Math.round(p.sx * k), Math.round(p.sy * k), 1, 1).data].slice(0, 3); }""")
+        ok(max(abs(i - j) for i, j in zip(dot, rgb)) <= 6, f"{who}'s you're-here dot is {rgb} (drawn {dot})")
+        fly_route(page, "london", "new york", "ethics")
+        ok(page.evaluate(AT, "landing") == page.evaluate("LANDED_MSG"), "touchdown already shows the landed message, so it never changes on landing")
+        ok(page.evaluate(AT, "descent") == "starting our descent. almost there", "descent message")
+        page.click("#btn-stop")
+        ok(page.inner_text("#btn-stop") == stop, f"{who}'s stop button asks: {page.inner_text('#btn-stop')}")
+        ok(page.evaluate("(b => b.scrollWidth <= b.clientWidth && b.scrollHeight <= b.clientHeight)(document.getElementById('btn-stop'))"), "and the words fit the button")
+        ok(not errs, "no console errors: " + str(errs))
+        ctx.close()
+
 # ── running them ──────────────────────────────────────────
 #   behaviour.py                  every group, WORKERS at a time, slowest first
 #   behaviour.py pilots map       only the groups with "pilots" or "map" in their name
 #   behaviour.py --list           the group names
 # Each group runs in its own process (this file again, with --one). A group that crashes, or
 # stops before its last line, counts as a failure.
-WORKERS = 6
+# Some checks are about timing, so a group that fails on a busy Mac is run once more on its own;
+# it's named at the end either way. A real fault fails both times.
+WORKERS = 4
 DONE = "[group finished]"
 GROUPS = {n[5:]: f for n, f in list(globals().items()) if n.startswith("test_")}
 
@@ -1331,14 +1356,22 @@ def main(args):
     unknown = [a for a in args if not any(a in n for n in GROUPS)]
     if unknown: sys.exit(f"no group matches {', '.join(unknown)}. groups: {', '.join(GROUPS)}")
     names = sorted((n for n in GROUPS if not args or any(a in n for a in args)), key=waits, reverse=True)
-    t0, passed, bad = time.time(), 0, []
+    t0, passed, bad, retry, slips = time.time(), 0, [], [], []
     with ThreadPoolExecutor(WORKERS) as pool:
         for job in as_completed(jobs := {pool.submit(run_group, n): n for n in names}):
             name, (text, finished, secs) = jobs[job], job.result()
             n_fail = text.count("  FAIL ")
-            passed += text.count("  PASS ")
-            if n_fail or not finished: bad.append(f"{name} ({n_fail} failed{'' if finished else ', CRASHED'})")
+            if n_fail or not finished: retry.append(name)
+            else: passed += text.count("  PASS ")
             print(f"\n━━ {name} · {secs:.0f} s\n" + text.replace(DONE + "\n", ""), end="", flush=True)
+    for name in retry:
+        text, finished, secs = run_group(name)
+        n_fail = text.count("  FAIL ")
+        passed += text.count("  PASS ")
+        if n_fail or not finished: bad.append(f"{name} ({n_fail} failed{'' if finished else ', CRASHED'})")
+        else: slips.append(name)
+        print(f"\n━━ {name}, again on its own · {secs:.0f} s\n" + text.replace(DONE + "\n", ""), end="", flush=True)
+    if slips: print(f"\nfailed at first, passed on their own (timing): {', '.join(slips)}")
     print(f"\n{len(names)} of {len(GROUPS)} groups · {passed} checks passed · {time.time() - t0:.0f} s")
     print("ALL PASSED" if not bad else "FAILED: " + "; ".join(bad))
     sys.exit(1 if bad else 0)

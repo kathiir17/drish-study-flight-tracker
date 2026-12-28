@@ -181,15 +181,12 @@ each sees the other. drish has agreed.
 drish only (kdot has no 2026 flights), then each other's stats (3). to discuss: what kdot uses the
 app for after the cfa exam (may 2027), when kdot probably won't be studying much.
 
-**next push (agreed 28 dec 2026, not built yet):**
+**small changes (built 28 dec 2026, version 2026-12-28b):** one landing message from touchdown
+on; "past halfway. keep going ⏳"; descent without 🥰; kdot's stop button says "stop? will still
+save minutes in dash" (drish's unchanged); "you're here" in the pilot's colour.
 
-- one landing message: "landed. great session 🎉" from touchdown on ("touchdown 🛬" goes).
-- second half of the cruise: "past halfway. keep going ⏳" (was "halfway there. ⏳").
-- descent: "starting our descent. almost there" (no 🥰).
-- stop button, kdot's devices only: "stop? will still save minutes in dash". drish's stays
-  "stop? it won't be saved", which is true for drish.
-- "you're here" pulses slowly in the pilot's colour instead of blue: kdot crimson, drish forest
-  (maybe a touch brighter, forest is dark on the land: show kdot first).
+**decided for live planes:**
+
 - live planes (session 4): show the other's route only, never the module. takeoff message
   always; no chime while the viewer is mid-flight (claude's suggestion, kdot hasn't objected).
 
