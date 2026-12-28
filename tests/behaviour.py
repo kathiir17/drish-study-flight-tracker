@@ -661,6 +661,50 @@ def test_passes(b):
     ok(not errs, "no console errors: " + str(errs))
     ctx.close()
 
+def test_passes_filters(b):
+    print("passes tab: filters")
+    ctx, page, errs = new_page(b, viewport={"width": 1440, "height": 900})
+    # newest first, like the real db.js
+    page.add_init_script("""window.__extra = [
+      {id:'k1', seq:64, from:'cairo', to:'nairobi', km:3500, dur:'4h 00m', realDur:null, date:'05/01/2024', module:'zz ethics', pilot:'kathiir'},
+      {id:'x4', seq:63, from:'paris', to:'rome', km:1106, dur:'1h 14m', realDur:null, date:'05/02/2027'},
+      {id:'x3', seq:62, from:'tokyo', to:'paris', km:9700, dur:'11h 00m', realDur:null, date:'01/01/2026', module:'zz akt', startedAt:'2025-12-31T12:00:00Z', endedAt:'2026-01-01T01:00:00Z'},
+      {id:'x2', seq:61, from:'tokyo', to:'seoul', km:1160, dur:'1h 30m', realDur:null, date:'04/08/2025', module:'zz osce'},
+      {id:'x1', seq:60, from:'london', to:'tokyo', km:9560, dur:'10h 37m', realDur:null, date:'03/08/2025', module:'zz osce'}];""")
+    page.goto(BASE); page.wait_for_timeout(1200)
+    page.click(".tab[data-view=passes]"); page.wait_for_timeout(700)
+    ids = lambda: page.evaluate("[...document.querySelectorAll('#hist-list .pass')].map(p => p.dataset.id)")
+    opts = lambda s: page.locator(f"#hist-{s} option").all_inner_texts()
+    pick = lambda s, label: page.select_option(f"#hist-{s}", label=label)
+    everything, n = ids(), page.evaluate("lastHistory.length")
+    total = page.inner_text("#hist-total")
+    ok(len(everything) == n and page.inner_text("#hist-count") == f"{n} flights" and page.is_hidden("#hist-clear"), f"opens on every pass ({n}), nothing to clear")
+    ok(opts("year") == ["all time", "2027", "2026", "2025"], "years flown, newest first, none of the other pilot's")
+    ok(opts("module") == ["all modules", "cardiology", "zz akt", "zz osce", "uncategorised"], "modules flown, then uncategorised, none of the other pilot's")
+    pick("module", "zz osce")
+    ok(ids() == ["x2", "x1"], "module: only its passes, newest first")
+    ok(page.inner_text("#hist-count") == f"2 of {n} flights" and page.inner_text("#hist-total") == "10,720 km", "the count and total follow")
+    page.click("[data-unit='mi']")
+    ok(page.inner_text("#hist-total") == "6,661 mi", "in miles too")
+    page.click("[data-unit='km']")
+    page.click("#hist-clear")
+    ok(ids() == everything and page.inner_text("#hist-total") == total and page.is_hidden("#hist-clear"), "clear brings everything back")
+    pick("year", "2025")
+    ok(ids() == ["x3", "x2", "x1"], "year goes by the date printed on the pass (took off 31 december, landed 1 january)")
+    page.click("#hist-list .pass[data-id='x1']")
+    ok(page.evaluate("viewRoute.id") == "x1", "tapping a filtered pass still shows its route")
+    pick("module", "zz akt")
+    ok(ids() == ["x3"], "year and module together")
+    ok(page.evaluate("viewRoute") is None, "a route whose pass is filtered out goes from the globe")
+    pick("year", "2027")
+    ok(ids() == [] and "no passes match" in page.inner_text("#hist-list") and page.is_visible("#hist-clear"), "no match says so, with clear at hand")
+    pick("module", "uncategorised")
+    ok(ids() == ["x4"], "uncategorised: only flights without a module")
+    page.click(".tab[data-view=fly]"); page.click(".tab[data-view=passes]"); page.wait_for_timeout(500)
+    ok(ids() == everything, "leaving the tab clears the filters")
+    ok(not errs, "no console errors: " + str(errs))
+    ctx.close()
+
 def test_passes_iphone(b):
     print("iphone: boarding pass")
     ctx, page, errs = new_page(b, viewport={"width": 393, "height": 852}, device_scale_factor=3, is_mobile=True, has_touch=True)

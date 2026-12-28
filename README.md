@@ -65,8 +65,9 @@ each sees the other's plane on their globe.
   stays docked through the flight, gets a "landed" stamp on arrival and flies into the
   passes tab. seat and gate are random-looking but fixed for each flight.
 - **passes tab:** every flight as a boarding pass, newest first, with the total distance
-  flown (km or miles toggle). tapping a pass shows its route on the globe. deleting one
-  needs two taps.
+  flown (km or miles toggle). filters: year and module; the count and
+  total follow them, and leaving the tab clears them. tapping a pass shows its route on the
+  globe. deleting one needs two taps.
 - **map tab:** every landed flight drawn on the globe, coloured by the continent it
   landed in (europe blue, asia amber, africa rose, north america violet, south america
   green, oceania cyan). a route flown more than once is one arc that gets thicker and

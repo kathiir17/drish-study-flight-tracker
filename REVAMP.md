@@ -194,7 +194,11 @@ kathiir always LANDS test flights, then deletes the pass (a stopped one of 30 s+
 good); drish tests the stop; then check `flights`/`progress` for leftovers before opening the dash.
 better: use `python3 tests/preview.py`, which never touches the live data.
 
-**next: the 2026 passport** (session 2 below). plan first, nothing decided beyond the notes there.
+**next (kathiir, 28 dec 2026):** filters on the passes tab (year and module only: keep it simple), then the passport,
+then shared stats (session 3; the scoreboard doesn't need a way to hide it). no 2026 "wrapped": the stats
+tab already covers it. for the passport the page-turn animation is the key part: look for existing open
+source code on github first, then show styles. the fun layer (session 5) waits; "studying now" gets done
+next time kathiir works on the dash.
 
 - later, and separate from live planes: a "studying now" line on kathiir's dash (`~/code/kdot-hub`).
   small: the dash already listens to `progress` live, which has state, module and startedAt. it

@@ -583,6 +583,14 @@ body.paused .phase::before, body.paused .live-dot { background: var(--ink-3); bo
 .pass-dock { position: fixed; z-index: 2; pointer-events: none; }
 
 /* passes tab */
+.hist-filters { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 2px 0 12px; }
+.hist-filters .map-select { min-width: 0; text-overflow: ellipsis; }
+.hist-filters .map-select.on { border-color: rgba(255, 189, 90, .55); }
+.hist-clear {
+  margin-left: 8px; padding: 2px; border: 0; background: none; cursor: pointer; color: var(--ink-2); font: inherit;
+  text-decoration: underline dotted rgba(168, 183, 207, .5); text-underline-offset: 3px;
+}
+.hist-clear:hover { color: var(--ink); }
 .hist-totals { display: flex; align-items: center; gap: 10px; margin: 0 2px 12px; }
 .hist-total-label { font-size: var(--t-xs); color: var(--ink-3); }
 .hist-total { flex: 1; font: 650 var(--t-md) var(--font-round); font-variant-numeric: tabular-nums; }

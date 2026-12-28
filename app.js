@@ -2709,7 +2709,7 @@ function showView(name) {
   });
   for (const v of ['fly', 'passes', 'map', 'stats']) $('view-' + v).hidden = v !== name;
   document.body.classList.toggle('on-fly', name === 'fly');
-  if (name !== 'passes') viewRoute = null;
+  if (name !== 'passes') { viewRoute = null; clearHistFilter(); }
   factTap = null; showFactsToggle();
   updateDock();
   closeAC();
@@ -3062,25 +3062,65 @@ function makePassMap(features) {
 // miles). Tapping a pass shows its route on the globe; deleting needs two taps.
 let viewRoute = null;   // { from, to, id } the route of the pass she tapped
 let lastHistory = [];
+// Filters: year (of the date printed on the pass) and module. The count
+// and the total follow them. Leaving the tab clears them, so it always opens on every pass.
+const histFilter = { year: 'all', module: 'all' };
+const histSelects = { year: $('hist-year'), module: $('hist-module') };
+const histFiltered = () => Object.values(histFilter).some(v => v !== 'all');
+function clearHistFilter() { for (const k in histFilter) histFilter[k] = 'all'; }
+function histKeys(f) {   // what each filter compares, for one flight
+  const d = asDate(f.startedAt) || parseDDMMYYYY(f.date);
+  return { year: d ? String(d.getFullYear()) : null, module: f.module ? String(f.module) : UNCAT };
+}
+function histShown() {
+  return lastHistory.filter(f => { const k = histKeys(f); return Object.keys(histFilter).every(x => histFilter[x] === 'all' || histFilter[x] === k[x]); });
+}
+// fills a dropdown and returns the choice, back to 'all' if it's no longer there
+function fillSelect(select, opts, value) {
+  if (!opts.some(o => o[0] === value)) value = 'all';
+  select.replaceChildren(...opts.map(([v, t]) => { const o = el('option', null, t); o.value = v; return o; }));
+  select.value = value;
+  return value;
+}
+function moduleOptions(list) {
+  const names = [...new Set(list.filter(f => f.module).map(f => String(f.module)))].sort((a, b) => a.localeCompare(b));
+  return [['all', 'all modules'], ...names.map(n => [n, n]), ...(list.some(f => !f.module) ? [[UNCAT, 'uncategorised']] : [])];
+}
+function renderHistFilters() {
+  const years = [...new Set(lastHistory.map(f => histKeys(f).year).filter(Boolean))].sort().reverse();
+  const opts = { year: [['all', 'all time'], ...years.map(y => [y, y])], module: moduleOptions(lastHistory) };
+  for (const k in histSelects) {
+    histFilter[k] = fillSelect(histSelects[k], opts[k], histFilter[k]);
+    histSelects[k].classList.toggle('on', histFilter[k] !== 'all');
+  }
+  $('hist-filters').hidden = !lastHistory.length;
+}
 async function renderHistory() {
-  const list = $('hist-list'), count = $('hist-count');
   let h;
   try {
     h = await loadMine();
   } catch(e) {
     console.error(e);
-    list.replaceChildren(el('p', 'hist-empty', 'couldn’t load your flights. check your connection and open this tab again.'));
+    $('hist-list').replaceChildren(el('p', 'hist-empty', 'couldn’t load your flights. check your connection and open this tab again.'));
     return;
   }
   lastHistory = h;
   setHereFrom(h);   // a deleted newest flight moves where she is
-  count.textContent = h.length ? `${h.length} flight${h.length === 1 ? '' : 's'}` : '';
-  const totalKm = h.reduce((s, f) => s + (Number(f.km) || 0), 0);
-  $('hist-total').textContent = fmtDist(totalKm);
+  renderPasses();
+}
+function renderHistTotal(shown) { $('hist-total').textContent = fmtDist(shown.reduce((s, f) => s + (Number(f.km) || 0), 0)); }
+// draws the passes from what's already loaded
+function renderPasses() {
+  renderHistFilters();
+  const list = $('hist-list'), all = lastHistory.length, h = histShown(), filtered = histFiltered();
+  if (viewRoute && !h.some(f => String(f.id) === viewRoute.id)) viewRoute = null;   // its pass is filtered out
+  $('hist-count').textContent = all ? `${filtered ? `${h.length} of ` : ''}${all} flight${all === 1 ? '' : 's'}` : '';
+  $('hist-clear').hidden = !filtered;
+  renderHistTotal(h);
   $('hist-totals').hidden = !h.length;
   document.querySelectorAll('[data-unit]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.unit === distUnit)));
   if (!h.length) {
-    list.replaceChildren(el('p', 'hist-empty', 'no flights yet. your first landing will appear here.'));
+    list.replaceChildren(el('p', 'hist-empty', all ? 'no passes match these filters.' : 'no flights yet. your first landing will appear here.'));
     return;
   }
   list.replaceChildren(...h.map(f => {
@@ -3120,7 +3160,7 @@ document.querySelectorAll('[data-unit]').forEach(b => b.addEventListener('click'
   distUnit = b.dataset.unit;
   try { localStorage.setItem(UNIT_KEY, distUnit); } catch(e) {}
   if (lastHistory.length) {   // re-render from what's already loaded
-    $('hist-total').textContent = fmtDist(lastHistory.reduce((s, f) => s + (Number(f.km) || 0), 0));
+    renderHistTotal(histShown());
     document.querySelectorAll('#hist-list .pass').forEach(p => {
       const f = lastHistory.find(x => String(x.id) === p.dataset.id);
       if (f) p.querySelector('.pass-field.dist dd').textContent = fmtDist(Number(f.km) || 0);
@@ -3128,6 +3168,9 @@ document.querySelectorAll('[data-unit]').forEach(b => b.addEventListener('click'
   }
   document.querySelectorAll('[data-unit]').forEach(x => x.setAttribute('aria-pressed', String(x.dataset.unit === distUnit)));
 }));
+
+for (const k in histSelects) histSelects[k].addEventListener('change', () => { histFilter[k] = histSelects[k].value; renderPasses(); });
+$('hist-clear').addEventListener('click', () => { clearHistFilter(); renderPasses(); histSelects.year.focus({ preventScroll: true }); });
 
 // ── Flight map tab ────────────────────────────────────────
 // Every landed flight as an arc, coloured by the continent it landed in. Flights on the
@@ -3201,12 +3244,7 @@ async function renderMap(face) {
 }
 
 function buildModuleOptions() {
-  const names = [...new Set(mapState.all.filter(f => f.module).map(f => f.module))].sort((a, b) => a.localeCompare(b));
-  const hasUncat = mapState.all.some(f => !f.module);
-  const opts = [['all', 'all modules'], ...names.map(n => [n, n]), ...(hasUncat ? [[UNCAT, 'uncategorised']] : [])];
-  if (!opts.some(o => o[0] === mapState.module)) mapState.module = 'all';
-  mapEls.module.replaceChildren(...opts.map(([v, t]) => { const o = el('option', null, t); o.value = v; return o; }));
-  mapEls.module.value = mapState.module;
+  mapState.module = fillSelect(mapEls.module, moduleOptions(mapState.all), mapState.module);
 }
 
 // which flights pass the module and date filters (and the continent one, unless told not to)

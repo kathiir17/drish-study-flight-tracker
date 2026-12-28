@@ -15,7 +15,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"/>
 <link rel="apple-touch-icon" href="icons/icon-180.png"/>
 <link rel="icon" type="image/svg+xml" href="icons/icon.svg"/>
-<link rel="stylesheet" href="styles.css?v=2026-12-28e"/>
+<link rel="stylesheet" href="styles.css?v=2026-12-28f"/>
 </head>
 <body>
 
@@ -190,8 +190,12 @@
   <section id="view-passes" class="view" aria-label="passes" hidden>
     <header class="sheet-head">
       <h2>your passes</h2>
-      <span id="hist-count" class="sheet-count"></span>
+      <span class="sheet-count"><span id="hist-count" aria-live="polite"></span><button type="button" id="hist-clear" class="hist-clear" hidden>clear</button></span>
     </header>
+    <div id="hist-filters" class="hist-filters" role="group" aria-label="filter your passes" hidden>
+      <select id="hist-year" class="map-select" aria-label="year"></select>
+      <select id="hist-module" class="map-select" aria-label="module"></select>
+    </div>
     <div id="hist-totals" class="hist-totals" hidden>
       <span class="hist-total-label">flown so far</span>
       <span id="hist-total" class="hist-total"></span>
@@ -299,7 +303,7 @@
 <!-- city suggestions: at page level so the panel's scrolling can't clip it; app.js positions it -->
 <ul id="ac" class="ac" role="listbox" hidden></ul>
 
-<script src="app.js?v=2026-12-28e" defer></script>
-<script type="module" src="db.js?v=2026-12-28e"></script>
+<script src="app.js?v=2026-12-28f" defer></script>
+<script type="module" src="db.js?v=2026-12-28f"></script>
 </body>
 </html>
