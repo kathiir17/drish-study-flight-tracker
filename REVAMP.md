@@ -194,11 +194,21 @@ kathiir always LANDS test flights, then deletes the pass (a stopped one of 30 s+
 good); drish tests the stop; then check `flights`/`progress` for leftovers before opening the dash.
 better: use `python3 tests/preview.py`, which never touches the live data.
 
-**next (kathiir, 28 dec 2026):** filters on the passes tab (year and module only: keep it simple), then the passport,
-then shared stats (session 3; the scoreboard doesn't need a way to hide it). no 2026 "wrapped": the stats
-tab already covers it. for the passport the page-turn animation is the key part: look for existing open
-source code on github first, then show styles. the fun layer (session 5) waits; "studying now" gets done
-next time kathiir works on the dash.
+**order from kathiir, 28 dec 2026:** passes filters (year and module only: keep it simple; live as
+2026-12-28f), then the passport (live as 2026-12-28g; kathiir checked it on mac, **not yet tried by hand on a real ipad**), **next: shared stats** (session 3; cute tone, the
+scoreboard doesn't need a way to hide it). no 2026 "wrapped": the stats tab already covers it. the fun
+layer (session 5) waits; "studying now" gets done next time kathiir works on the dash.
+
+**passport decisions:** corner fold (page-flip) chosen over a curling page kathiir tried in a demo
+(`~/code/drish-passport-demo`, throwaway); deep maroon for drish (drish's favourite colour, like the old uk
+passport), navy and plain for kathiir; one passport for all years.
+
+**small job for after the passport release (agreed 28 dec 2026): count missed flights.** "flew to …
+while you were away" only knows the other pilot's latest flight, so 2 or 8 flights read as one. wanted:
+1 = as now; 2 = "flew to seoul and tokyo while you were away"; 3+ = "flew 8 times while you were away,
+now in tokyo"; still flying = "flew 7 times while you were away, now on the way to tokyo ✈". count from
+the last flight this device announced (`otherSeen`), last 24 h only. no rules change: `DB.watchFlights`
+already brings both pilots' flights (app.js `announceOther`, `onFlights`).
 
 - later, and separate from live planes: a "studying now" line on kathiir's dash (`~/code/kdot-hub`).
   small: the dash already listens to `progress` live, which has state, module and startedAt. it

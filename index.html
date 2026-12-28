@@ -15,7 +15,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"/>
 <link rel="apple-touch-icon" href="icons/icon-180.png"/>
 <link rel="icon" type="image/svg+xml" href="icons/icon.svg"/>
-<link rel="stylesheet" href="styles.css?v=2026-12-28f"/>
+<link rel="stylesheet" href="styles.css?v=2026-12-28g"/>
 </head>
 <body>
 
@@ -192,6 +192,11 @@
       <h2>your passes</h2>
       <span class="sheet-count"><span id="hist-count" aria-live="polite"></span><button type="button" id="hist-clear" class="hist-clear" hidden>clear</button></span>
     </header>
+    <button type="button" id="btn-passport" class="passport-btn" aria-haspopup="dialog" hidden>
+      <span class="passport-mini" aria-hidden="true"></span>
+      <span class="passport-btn-text"><b>your passport</b><span id="passport-sub"></span></span>
+      <span class="passport-go" aria-hidden="true">›</span>
+    </button>
     <div id="hist-filters" class="hist-filters" role="group" aria-label="filter your passes" hidden>
       <select id="hist-year" class="map-select" aria-label="year"></select>
       <select id="hist-module" class="map-select" aria-label="module"></select>
@@ -287,6 +292,16 @@
   <p id="module-msg" class="msg" role="alert"></p>
 </div>
 
+<!-- the passport: opens over everything; app.js "Passport" builds its pages each time -->
+<div id="passport" class="passport" role="dialog" aria-modal="true" aria-label="your passport" hidden>
+  <div id="passport-stage" class="passport-stage"></div>
+  <button type="button" id="passport-close" class="passport-round close" aria-label="close passport">✕</button>
+  <div class="passport-nav">
+    <button type="button" id="passport-prev" class="passport-round" aria-label="previous page">‹</button>
+    <button type="button" id="passport-next" class="passport-round" aria-label="next page">›</button>
+  </div>
+</div>
+
 <!-- flying with no module chosen -->
 <div id="replay-cap" class="pill replay-cap" aria-live="polite" hidden></div>
 <div id="confirm" class="modal-backdrop" hidden>
@@ -303,7 +318,7 @@
 <!-- city suggestions: at page level so the panel's scrolling can't clip it; app.js positions it -->
 <ul id="ac" class="ac" role="listbox" hidden></ul>
 
-<script src="app.js?v=2026-12-28f" defer></script>
-<script type="module" src="db.js?v=2026-12-28f"></script>
+<script src="app.js?v=2026-12-28g" defer></script>
+<script type="module" src="db.js?v=2026-12-28g"></script>
 </body>
 </html>

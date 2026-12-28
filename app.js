@@ -2657,6 +2657,7 @@ document.addEventListener('pointerdown', e => {
 document.addEventListener('keydown', e => {
   if (e.key !== 'Escape') return;
   if (!$('confirm').hidden) { e.preventDefault(); answerConfirm(false); }
+  else if (!$('passport').hidden) { e.preventDefault(); closePassport(); }
   else if (!moduleMenu.hidden) { closeModuleMenu(); btnModule.focus(); }
 });
 window.addEventListener('resize', () => { if (!moduleMenu.hidden) placeModuleMenu(); });
@@ -3112,6 +3113,7 @@ function renderHistTotal(shown) { $('hist-total').textContent = fmtDist(shown.re
 // draws the passes from what's already loaded
 function renderPasses() {
   renderHistFilters();
+  showPassportButton();
   const list = $('hist-list'), all = lastHistory.length, h = histShown(), filtered = histFiltered();
   if (viewRoute && !h.some(f => String(f.id) === viewRoute.id)) viewRoute = null;   // its pass is filtered out
   $('hist-count').textContent = all ? `${filtered ? `${h.length} of ` : ''}${all} flight${all === 1 ? '' : 's'}` : '';
@@ -3171,6 +3173,239 @@ document.querySelectorAll('[data-unit]').forEach(b => b.addEventListener('click'
 
 for (const k in histSelects) histSelects[k].addEventListener('change', () => { histFilter[k] = histSelects[k].value; renderPasses(); });
 $('hist-clear').addEventListener('click', () => { clearHistFilter(); renderPasses(); histSelects.year.focus({ preventScroll: true }); });
+
+// ── Passport ──────────────────────────────────────────────
+// A booklet that opens from the passes tab: cover, pilot page, a stamp for every city landed
+// in, then every boarding pass by month, oldest first. Built from the saved flights each time
+// it opens, so nothing extra is stored and new landings simply add to it.
+// The page turn is the page-flip library (vendor/), fetched the first time it's needed.
+// Sizes are in em (1em = 1/40 of a page's width), so a page looks the same at any size.
+const PASSPORTS = {   // each pilot's own details; the cover colours are in styles.css
+  drish: { home: ['mumbai, india', 'BOM'], height: '4 ft 8', opening: 'this passport belongs to a pilot who gets there one study session at a time.', closing: 'see you at the next gate.' },
+  kathiir: {},
+};
+const passportEl = $('passport'), passportStage = $('passport-stage');
+let passportBook = null;   // { flip, box, pages, single, page } while it's open
+let flipLib = null;
+function loadFlipLib() {
+  return flipLib || (flipLib = new Promise((res, rej) => {
+    const s = document.createElement('script');
+    s.src = 'vendor/page-flip-2.0.7.js';
+    s.onload = () => res(window.St.PageFlip);
+    s.onerror = () => { flipLib = null; s.remove(); rej(new Error('page-flip didn’t load')); };   // so the next tap tries again
+    document.head.append(s);
+  }));
+}
+// the first landing in each city, oldest first
+function passportStamps(flights) {
+  const seen = new Map();
+  for (const f of flights) { const c = findCity(f.to); if (c && !seen.has(c.n)) seen.set(c.n, { c, date: parseDDMMYYYY(f.date) }); }
+  return [...seen.values()];
+}
+const passportFlights = () => [...lastHistory].sort((a, b) => (Number(a.seq) || 0) - (Number(b.seq) || 0));
+function showPassportButton() {
+  const n = passportStamps(lastHistory).length;
+  $('btn-passport').hidden = false;
+  $('btn-passport').dataset.pilot = pilot();
+  $('passport-sub').textContent = n ? `${n} stamp${n === 1 ? '' : 's'}` : 'no stamps yet';
+  loadFlipLib().catch(() => {});   // ready before it's tapped
+}
+
+const STAMP_SPOTS = [[3, 5], [21, 8], [4, 22], [21, 24], [12, 38]];   // where the stamps on a page go, in em
+const STAMP_SHAPES = ['circle', 'box', 'oval', 'leaf'];
+function buildStamp({ c, date }, i) {
+  const h = hashStr(c.n), [x, y] = STAMP_SPOTS[i % STAMP_SPOTS.length];   // shape, ink and tilt never change for a city
+  const s = el('div', `pp-stamp ${STAMP_SHAPES[h % 4]} ink${(h >>> 4) % 5}`);
+  s.style.left = x + (h >>> 8) % 3 - 1 + 'em'; s.style.top = y + (h >>> 11) % 3 - 1 + 'em';
+  s.style.transform = `rotate(${(h >>> 14) % 25 - 12}deg)`;
+  const city = el('span', 'pp-stamp-city', c.n);
+  if (c.n.length > 10) city.classList.add('long');
+  s.append(city, el('b', null, c.a), el('span', null, date ? `${date.getDate()} ${MONTHS[date.getMonth()].slice(0, 3)} ${date.getFullYear()}` : ''));
+  return s;
+}
+function buildPassportPass(f) {   // a small boarding pass, like the ones in the passes tab
+  const p = passFromRecord(f), row = (cls, ...kids) => { const r = el('div', cls); r.append(...kids); return r; };
+  const field = (label, value) => row('pp-field', el('span', null, label), el('b', null, value));
+  const line = el('i'); line.append(planeIcon());
+  return row('pp-pass',
+    row('pp-pass-top', el('span', null, p.date), el('em', null, 'landed')),
+    row('pp-pass-route', el('b', null, p.fromCode), line, el('b', null, p.toCode)),
+    row('pp-pass-cities', el('span', null, p.from), el('span', null, p.dur), el('span', null, p.to)),
+    row('pp-pass-fields', field('seat', p.seat), field('gate', p.gate), field('module', p.module || 'uncategorised')));
+}
+function buildPassportPages(single) {
+  const flights = passportFlights(), stamps = passportStamps(flights), who = pilot(), me = PASSPORTS[who], pages = [];
+  const page = (cls, ...kids) => {
+    const n = pages.length, e = el('div', `pp-page ${n % 2 ? 'left' : 'right'}${single ? ' single' : ''} ${cls || ''}`);
+    e.append(...kids);
+    if (!cls) e.append(el('span', 'pp-no', n - 1));
+    pages.push(e);
+  };
+  const heading = (title, sub) => { const h = el('div', 'pp-head'); h.append(el('h3', null, title), el('p', null, sub)); return h; };
+  // the cover
+  const crest = svgEl('svg', { viewBox: '0 0 100 100', class: 'pp-crest', 'aria-hidden': 'true' });
+  crest.append(svgEl('circle', { cx: 50, cy: 50, r: 38 }), svgEl('ellipse', { cx: 50, cy: 50, rx: 17, ry: 38 }), svgEl('path', { d: 'M12 50h76M18 30h64M18 70h64' }),
+    svgEl('circle', { cx: 50, cy: 50, r: 46, 'stroke-dasharray': '1.5 3' }),
+    svgEl('path', { class: 'solid', transform: 'translate(50 50) rotate(45) scale(2.3) translate(-11.5 -12)', d: 'M21 15.5v-1.8l-8-5V3.5a1.5 1.5 0 0 0-3 0v5.2l-8 5v1.8l8-2.5v5.4l-2 1.5V21l3.5-1 3.5 1v-1.6l-2-1.5V13z' }));
+  page('hard', el('b', 'pp-title', 'study flight'), crest, el('span', 'pp-word', 'passport'));
+  page('end', el('p', null, me.opening || ''));
+  // the pilot page
+  const first = flights.map(f => parseDDMMYYYY(f.date)).find(Boolean);
+  const facts = [['name', who === 'kathiir' ? 'kathiir' : 'drish'], me.home && ['home airport', me.home.join(', ')], me.height && ['height', me.height],
+                 ['flying since', first ? `${MONTHS[first.getMonth()]} ${first.getFullYear()}` : 'not yet']].filter(Boolean);
+  const dl = list => { const d = el('dl'); for (const [k, v] of list) { const r = el('div'); r.append(el('dt', null, k), el('dd', null, v)); d.append(r); } return d; };
+  const photo = el('div', 'pp-photo'); photo.append(planeIcon()); photo.style.setProperty('--plane', PLANE_COLOURS[who]);
+  const id = el('div', 'pp-id'); id.append(photo, dl(facts));
+  const totals = dl([['landings', fmtNum(flights.length)], ['cities', fmtNum(stamps.length)]]); totals.className = 'pp-totals';
+  const code = s => el('div', null, s.toUpperCase().padEnd(30, '<'));
+  const mrz = el('div', 'pp-mrz'); mrz.setAttribute('aria-hidden', 'true');
+  mrz.append(code(`p<sky<${who === 'kathiir' ? 'kathiir' : 'drish'}`), code(`${me.home ? me.home[1] : ''}${first ? first.getFullYear() : ''}<<study<<flight`));
+  page('', heading('pilot', 'study flight passport'), id, totals, mrz);
+  // stamps, five to a page
+  for (let i = 0; i < stamps.length; i += STAMP_SPOTS.length) page('', ...stamps.slice(i, i + STAMP_SPOTS.length).map(buildStamp));
+  // boarding passes by month, two to a page
+  const months = new Map();
+  for (const f of flights) {
+    const d = asDate(f.startedAt) || parseDDMMYYYY(f.date), k = d ? `${MONTHS[d.getMonth()]} ${d.getFullYear()}` : 'undated';
+    months.set(k, [...(months.get(k) || []), f]);
+  }
+  for (const [name, list] of months) {
+    for (let i = 0; i < list.length; i += 2)
+      page('', heading(name, i ? 'continued' : `${list.length} flight${list.length === 1 ? '' : 's'}`), ...list.slice(i, i + 2).map(buildPassportPass));
+  }
+  if (pages.length % 2) page('', heading('next flights', 'room for wherever’s next'));   // the last page must face the back cover
+  page('end', el('p', null, me.closing || ''));
+  page('hard');
+  return pages;
+}
+// the wavy security-print paper, painted once as a picture (live css gradients made turning slow)
+function paintPassportPaper() {
+  if (passportEl.style.getPropertyValue('--pattern')) return;
+  const c = document.createElement('canvas'), g = c.getContext('2d'); c.width = 840; c.height = 1194;
+  const rgb = getComputedStyle(passportEl).getPropertyValue('--line');
+  for (const [x, y, gap, a] of [[100, 1313, 13, 0.17], [798, -96, 17.2, 0.15]]) {
+    g.strokeStyle = `rgba(${rgb},${a})`; g.lineWidth = 1.4;
+    for (let r = gap; r < 1700; r += gap) { g.beginPath(); g.arc(x, y, r, 0, 7); g.stroke(); }
+  }
+  passportEl.style.setProperty('--pattern', `url(${c.toDataURL()})`);
+}
+function layPassport(PageFlip, at) {   // builds the book at the size that fits, open at page `at`
+  if (passportBook) { passportBook.flip.destroy(); passportBook = null; }
+  passportStage.replaceChildren();
+  const w = passportStage.clientWidth, h = passportStage.clientHeight, single = w < 700;   // a phone shows one page at a time
+  const pageH = Math.floor(Math.min(h, 660, (single ? w - 40 : (w - 60) / 2) / 0.704)), pageW = Math.floor(pageH * 0.704);
+  const box = el('div', 'pp-book'), inner = el('div'), pages = buildPassportPages(single), bookW = single ? pageW : 2 * pageW;
+  box.style.cssText = `width:${bookW}px;height:${pageH}px;font-size:${pageW / 40}px`;
+  for (const p of pages) if (p.classList.contains('hard')) p.dataset.density = 'hard';
+  inner.append(...pages); box.append(inner); passportStage.append(box);
+  const flip = new PageFlip(inner, { width: pageW, height: pageH, size: 'fixed', showCover: true, usePortrait: true, startPage: Math.min(at, pages.length - 1),
+    maxShadowOpacity: 0.45, flippingTime: reduceMotion.matches ? 1 : 800, useMouseEvents: false });
+  const place = i => {   // closed, the book sits in the middle rather than on one half
+    passportBook.page = i;
+    if (!single) box.style.transform = `translateX(${i === 0 ? -pageW / 2 : i >= pages.length - 1 ? pageW / 2 : 0}px)`;
+    $('passport-prev').disabled = i === 0; $('passport-next').disabled = i >= pages.length - 1;
+  };
+  passportBook = { flip, box, pages, single, page: at, W: pageW, H: pageH };
+  flip.loadFromHTML(pages);
+  passportTouch(passportBook);   // after loading: that's when the library makes its flipController
+  flip.on('flip', e => place(e.data));
+  place(flip.getCurrentPageIndex());
+}
+// Fingers, Apple Pencil and mouse. The library's own handling ignores quick taps by finger and
+// waits a quarter of a second before a page follows one, so this drives it instead: a press picks
+// the page up at once, wherever it's grabbed; a flick or a drag past halfway turns it; a tap turns too.
+function passportTouch(book) {
+  const { flip, box, single, W, H } = book, ctl = flip.flipController;
+  const L = single ? -W : 0, R = single ? W : 2 * W;      // where a page's free edge starts and ends
+  const at = e => { const r = box.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
+  let d = null;
+  box.addEventListener('pointerdown', e => {
+    if (d || !e.isPrimary || (e.pointerType === 'mouse' && e.button) || besideBook(e)) return;
+    const p = at(e);
+    d = { id: e.pointerId, x0: p.x, y0: p.y, t0: e.timeStamp, x: p.x, t: e.timeStamp, vx: 0, dir: 0 };
+    try { box.setPointerCapture(e.pointerId); } catch(err) {}
+  });
+  box.addEventListener('pointermove', e => {
+    const p = at(e);
+    if (!d) { if (e.pointerType === 'mouse') flip.userMove(p, false); return; }   // hovering lifts a corner
+    if (e.pointerId !== d.id) return;
+    if (e.timeStamp > d.t) { d.vx = d.vx * 0.4 + (p.x - d.x) / (e.timeStamp - d.t) * 0.6; d.x = p.x; d.t = e.timeStamp; }
+    if (!d.dir) {
+      const dx = p.x - d.x0;
+      if (Math.abs(dx) < 6) return;
+      const dir = dx < 0 ? 1 : -1;                         // 1 = onwards, -1 = back
+      if (dir === 1 ? book.page >= book.pages.length - 1 : book.page === 0) return;
+      if (!single && (dir === 1 ? d.x0 < W : d.x0 > W)) return;   // pulling a page away from the spine
+      if (flip.getState() !== 'read') { flip.getRender().finishAnimation(); if (dir === 1 ? book.page >= book.pages.length - 1 : book.page === 0) return; }
+      d.dir = dir;
+    }
+    // the corner starts where it lies and catches the finger up, so a page grabbed in the middle doesn't jump
+    const gone = Math.max(0, (d.x0 - p.x) * d.dir), k = single ? 1.8 : 2 * W / Math.max(W, d.dir === 1 ? d.x0 : 2 * W - d.x0);
+    const corner = d.y0 >= H / 2 ? H - 1 : 1, y = corner + (p.y - corner) * Math.min(1, gone / (W * 0.6));
+    ctl.fold({ x: d.dir === 1 ? Math.max(L + 1, R - 1 - gone * k) : Math.min(R - 1, L + 1 + gone * k), y: clamp(y, 1, H - 1) });
+  });
+  const up = e => {
+    if (!d || e.pointerId !== d.id) return;
+    const g = d, stopped = e.type === 'pointercancel'; d = null;
+    if (!g.dir) {   // a tap
+      if (stopped || e.timeStamp - g.t0 > 600 || Math.abs(at(e).x - g.x0) > 6) return;
+      const corner = g.y0 >= H / 2 ? 'bottom' : 'top';
+      if (g.x0 > (single ? W * 0.35 : W)) flip.flipNext(corner); else flip.flipPrev(corner);
+      return;
+    }
+    if (!ctl.calc) return;
+    const pos = ctl.calc.getPosition(), flick = stopped || e.timeStamp - g.t > 90 ? 0 : -g.vx * g.dir;   // px per ms, + = the way it's turning
+    const turn = !stopped && (Math.abs(flick) > 0.35 ? flick > 0 : pos.x <= 0);
+    ctl.animateFlippingTo(pos, { x: turn ? -W : W, y: ctl.calc.getCorner() === 'bottom' ? H : 0 }, turn);
+  };
+  box.addEventListener('pointerup', up);
+  box.addEventListener('pointercancel', up);
+  box.addEventListener('pointerleave', e => { if (!d && e.pointerType === 'mouse') flip.userMove({ x: -9999, y: -9999 }, false); });
+}
+async function openPassport() {
+  let PageFlip;
+  try { PageFlip = await loadFlipLib(); }
+  catch(e) { console.error(e); setPill('couldn’t open the passport. check your connection.'); return; }
+  if (!passportEl.hidden || activeView !== 'passes') return;
+  passportEl.dataset.pilot = pilot();
+  passportEl.hidden = false; panelEl.inert = true;
+  paintPassportPaper();
+  layPassport(PageFlip, 0);
+  $('passport-close').focus({ preventScroll: true });
+}
+function closePassport() {
+  if (passportEl.hidden) return;
+  passportBook.flip.destroy(); passportBook = null;
+  passportStage.replaceChildren();
+  passportEl.hidden = true; panelEl.inert = false;
+  $('btn-passport').focus({ preventScroll: true });
+}
+$('btn-passport').addEventListener('click', openPassport);
+$('passport-close').addEventListener('click', closePassport);
+$('passport-prev').addEventListener('click', () => passportBook.flip.flipPrev());
+$('passport-next').addEventListener('click', () => passportBook.flip.flipNext());
+// Tapping beside the book closes it. Goes by the book's outline, not by what was hit: the library lays
+// shadows over the pages, and closed, half of its box is empty. Judged by where the press began, so
+// dragging a page past the edge never closes it.
+function besideBook(e) {
+  if (!passportBook || e.target.closest('button, .passport-nav')) return false;
+  const { box, single, page, pages } = passportBook, r = box.getBoundingClientRect(), mid = (r.left + r.right) / 2;
+  const left = !single && page === 0 ? mid : r.left, right = !single && page >= pages.length - 1 ? mid : r.right;
+  return e.clientX < left - 8 || e.clientX > right + 8 || e.clientY < r.top - 8 || e.clientY > r.bottom + 8;
+}
+let pressedBeside = false;
+passportEl.addEventListener('pointerdown', e => { pressedBeside = besideBook(e); });
+passportEl.addEventListener('click', e => { if (pressedBeside && besideBook(e)) closePassport(); });
+document.addEventListener('keydown', e => {
+  if (passportEl.hidden || !passportBook) return;
+  if (e.key === 'ArrowRight') passportBook.flip.flipNext();
+  if (e.key === 'ArrowLeft') passportBook.flip.flipPrev();
+});
+let passportSizeT = null;
+window.addEventListener('resize', () => {
+  clearTimeout(passportSizeT);
+  passportSizeT = setTimeout(() => { if (passportBook) layPassport(window.St.PageFlip, passportBook.page); }, 200);
+});
 
 // ── Flight map tab ────────────────────────────────────────
 // Every landed flight as an arc, coloured by the continent it landed in. Flights on the

@@ -705,6 +705,125 @@ def test_passes_filters(b):
     ok(not errs, "no console errors: " + str(errs))
     ctx.close()
 
+PASSPORT_DATA = """window.__extra = [
+  {id:'k2', seq:80, from:'tokyo', to:'seoul', km:1160, dur:'1h 30m', realDur:null, date:'05/12/2026', module:'ethics', pilot:'kathiir'},
+  ...['rome','cairo','nairobi','sydney','são gabriel da cachoeira','rome','tokyo'].map((to, i) => ({id:'p' + i, seq:70 - i, from:'london', to, km:1000, dur:'2h 00m', realDur:null,
+    date:`0${7 - i}/12/2026`, module:'akt'}))];"""
+def test_passport(b):
+    print("passport")
+    ctx, page, errs = new_page(b, viewport={"width": 1440, "height": 900})
+    page.add_init_script(PASSPORT_DATA)
+    page.goto(BASE); page.wait_for_timeout(1200)
+    page.click(".tab[data-view=passes]"); page.wait_for_timeout(700)
+    cities = page.evaluate("new Set(lastHistory.map(f => f.to).filter(findCity)).size")
+    ok(page.inner_text("#passport-sub") == f"{cities} stamps", f"the button counts cities landed in ({cities}), each once")
+    page.click("#btn-passport"); page.wait_for_timeout(500)
+    book = lambda js: page.evaluate("(() => { const P = passportBook.pages, all = P.map(p => p.textContent); return " + js + " })()")
+    ok(page.is_visible("#passport") and page.evaluate("passportBook.page") == 0 and page.evaluate("getComputedStyle(document.querySelector('.pp-page.hard')).backgroundImage.includes('78, 15, 28')"), "opens closed, on a maroon cover")
+    pilot_page = book("all[2]")
+    ok(all(w in pilot_page for w in ["drish", "mumbai, india, BOM", "height", "4 ft 8", "flying since"]), "pilot page: name, home airport mumbai, height 4 ft 8")
+    ok(book("P.length % 2") == 0 and book("P[P.length - 1].classList.contains('hard')"), "ends on the back cover")
+    ok(book("P.flatMap(p => [...p.querySelectorAll('.pp-stamp')]).length") == cities, "one stamp per city")
+    ok(book("P.flatMap(p => [...p.querySelectorAll('.pp-stamp')]).find(s => s.textContent.includes('rome')).textContent.includes('2 dec 2026')"), "a city landed in twice is stamped with the first date")
+    ok(book("P.every(p => p.querySelectorAll('.pp-stamp').length <= 5 && p.querySelectorAll('.pp-pass').length <= 2)"), "five stamps or two passes to a page at most")
+    n = page.evaluate("lastHistory.length")
+    ok(book("P.flatMap(p => [...p.querySelectorAll('.pp-pass')]).length") == n, f"every flight's pass is in it ({n})")
+    ok(book("!all.join().includes('seoul') && !all.join().includes('ethics')"), "nothing of the other pilot's")
+    ok(book("P.every(p => !p.querySelector('img')) && !window.__xss && all.join().includes('<b>bold</b>')"), "database text stays text")
+    ok(book("""P.every(p => { const old = p.style.cssText; p.style.cssText = 'display:block;position:absolute;width:' + passportBook.pages[0].offsetWidth + 'px;height:' + passportBook.pages[0].offsetHeight + 'px'; const r = p.getBoundingClientRect();
+        const good = [...p.querySelectorAll('.pp-pass, .pp-totals, .pp-stamp-city')].every(k => { const q = k.getBoundingClientRect(); return q.left >= r.left - 1 && q.right <= r.right + 1 && q.bottom <= r.bottom + 1; }); p.style.cssText = old; return r.width > 200 && good; })"""), "nothing runs off a page")
+    page.keyboard.press("ArrowRight"); page.wait_for_timeout(1900)
+    ok(page.evaluate("passportBook.page") == 1, "→ opens it at the pilot page")
+    r = page.evaluate("(r => [r.left, r.top, r.width, r.height])(document.querySelector('.pp-book').getBoundingClientRect())")
+    page.mouse.move(r[0] + r[2] - 15, r[1] + r[3] - 15); page.mouse.down()
+    page.mouse.move(r[0] + r[2] * .2, r[1] + r[3] - 40, steps=12); page.mouse.up(); page.wait_for_timeout(1300)
+    ok(page.is_visible("#passport") and page.evaluate("passportBook.page") == 3, "dragging a corner over turns the page (and doesn't close the book)")
+    page.click("#passport-prev"); page.wait_for_timeout(1300)
+    ok(page.evaluate("passportBook.page") == 1, "‹ goes back")
+    page.set_viewport_size({"width": 1100, "height": 800}); page.wait_for_timeout(600)
+    ok(page.evaluate("passportBook.page") == 1, "resizing keeps the page")
+    page.keyboard.press("Escape")
+    ok(page.is_hidden("#passport") and page.evaluate("passportBook") is None and not page.evaluate("panelEl.inert"), "esc closes it, sidebar usable again")
+    page.click("#btn-passport"); page.wait_for_timeout(300)
+    frames = page.evaluate("""() => new Promise(res => { let n = 0; const r = passportBook.flip.getRender(), old = r.render.bind(r); r.render = t => { n++; old(t); };
+        setTimeout(() => { closePassport(); const was = n; setTimeout(() => res([was, n - was]), 400); }, 400); })""")
+    ok(frames[0] > 2 and frames[1] == 0, f"closed, its animation loop stops {frames}")
+    page.click("#btn-passport"); page.wait_for_timeout(300); page.mouse.click(12, 450)
+    ok(page.is_hidden("#passport"), "clicking beside it closes it")
+    ok(not errs, "no console errors: " + str(errs))
+    ctx.close()
+
+    print("passport: kathiir's, and when it can't load")
+    ctx, page, errs = new_page(b, viewport={"width": 1440, "height": 900})
+    page.add_init_script(PASSPORT_DATA)
+    ctx.route("**/vendor/*", lambda r: r.abort())
+    page.goto(BASE + "?pilot=kathiir"); page.wait_for_timeout(1200)
+    page.click(".tab[data-view=passes]"); page.wait_for_timeout(700)
+    page.click("#btn-passport"); page.wait_for_timeout(400)
+    ok(page.is_hidden("#passport") and "couldn’t open the passport" in page.inner_text("#pill"), "no connection: says so instead of hanging")
+    ctx.unroute("**/vendor/*"); page.click("#btn-passport"); page.wait_for_timeout(600)
+    text = page.evaluate("passportBook.pages.map(p => p.textContent).join()")
+    ok("kathiir" in text and "seoul" in text and "rome" not in text and "height" not in text and "mumbai" not in text, "tapping again works: kathiir's own flights, no home airport or height")
+    ok(page.evaluate("getComputedStyle(document.querySelector('.pp-page.hard')).backgroundImage.includes('20, 37, 74')"), "navy cover")
+    ctx.close()
+
+    print("passport: iphone, no flights yet")
+    ctx, page, errs = new_page(b, viewport={"width": 393, "height": 852}, device_scale_factor=3, is_mobile=True, has_touch=True)
+    page.add_init_script("window.__noFlights = true")
+    page.goto(BASE); page.wait_for_timeout(1200)
+    page.tap(".tab[data-view=passes]"); page.wait_for_timeout(700)
+    ok(page.inner_text("#passport-sub") == "no stamps yet", "no flights: 'no stamps yet'")
+    page.tap("#btn-passport"); page.wait_for_timeout(500)
+    ok(page.evaluate("passportBook.single") and page.evaluate("(r => r.left >= 0 && r.right <= innerWidth)(document.querySelector('.pp-book').getBoundingClientRect())"), "one page at a time, fits the screen")
+    page.tap("#passport-next"); page.wait_for_timeout(1900); page.tap("#passport-next"); page.wait_for_timeout(1900)
+    ok(page.evaluate("passportBook.page") == 2 and "not yet" in page.evaluate("passportBook.pages[2].textContent"), "the pilot page still works")
+    ok(not errs, "no console errors: " + str(errs))
+    ctx.close()
+
+FINGER = """async ([from, to, ms, hold]) => {   // one finger, as pointer events: from and to are shares of the book's box
+  const box = document.querySelector('.pp-book'), r = box.getBoundingClientRect(), n = Math.max(2, Math.round(ms / 16));
+  const fire = (type, [x, y]) => { const px = r.left + r.width * x, py = r.top + r.height * y, t = type === 'pointerdown' ? document.elementFromPoint(px, py) : box;
+    t.dispatchEvent(new PointerEvent(type, { pointerId: 7, pointerType: 'touch', isPrimary: true, bubbles: true, clientX: px, clientY: py })); };
+  const wait = ms => new Promise(f => setTimeout(f, ms));
+  fire('pointerdown', from);
+  for (let i = 1; i <= n; i++) { await wait(ms / n); fire('pointermove', [from[0] + (to[0] - from[0]) * i / n, from[1] + (to[1] - from[1]) * i / n]); }
+  const early = passportBook.flip.getState();
+  await wait(hold); fire('pointerup', to);
+  return early;
+}"""
+def test_passport_touch(b):
+    for name, opts in [("ipad", dict(viewport={"width": 1180, "height": 820})), ("ipad upright", dict(viewport={"width": 820, "height": 1180})), ("iphone", dict(viewport={"width": 393, "height": 852}))]:
+        print("passport by finger: " + name)
+        ctx, page, errs = new_page(b, is_mobile=True, has_touch=True, device_scale_factor=2, **opts)
+        page.add_init_script(PASSPORT_DATA)
+        page.goto(BASE); page.wait_for_timeout(1200)
+        page.tap(".tab[data-view=passes]"); page.wait_for_timeout(700)
+        page.tap("#btn-passport"); page.wait_for_timeout(500)
+        one = name == "iphone"; step = 1 if one else 2
+        at = lambda: page.evaluate("passportBook && passportBook.page")
+        def finger(a, z, ms, hold=0):
+            s = page.evaluate(FINGER, [a, z, ms, hold]); page.wait_for_timeout(1900); return s
+        r = page.evaluate("(r => [r.left, r.top, r.width, r.height])(document.querySelector('.pp-book').getBoundingClientRect())")
+        page.touchscreen.tap(r[0] + r[2] * .8, r[1] + r[3] * .5); page.wait_for_timeout(1900)
+        ok(at() == 1, "a quick tap opens the cover")
+        s = finger([.9, .9], [.3 if one else .2, .8], 500, 150)
+        ok(s == "user_fold" and at() == 1 + step, f"a slow drag from the corner turns the page ({s}, {at()})")
+        s = finger([.7, .5], [.55, .5], 60)
+        ok(s == "user_fold" and at() == 1 + 2 * step, f"a quick flick from the middle of the page turns it, following from the start ({s}, {at()})")
+        finger([.9, .9], [.8, .9], 300, 150)
+        ok(at() == 1 + 2 * step, "a small drag let go falls back")
+        finger([.3, .5], [.45, .5], 60)
+        ok(at() == 1 + step, "flicking the other way goes back")
+        finger([.1, .9], [.8, .8], 500, 150)
+        ok(at() == 1, "and so does a slow drag")
+        r = page.evaluate("(r => [r.left, r.top, r.width, r.height])(document.querySelector('.pp-book').getBoundingClientRect())")   # it slid over when it opened
+        page.touchscreen.tap(r[0] + r[2] * .1, r[1] + r[3] * .5); page.wait_for_timeout(1900)
+        ok(at() == 0, "a tap on the left goes back")
+        page.touchscreen.tap(opts["viewport"]["width"] / 2, 20); page.wait_for_timeout(300)
+        ok(page.is_hidden("#passport"), "a tap beside it closes it")
+        ok(not errs, "no console errors: " + str(errs))
+        ctx.close()
+
 def test_passes_iphone(b):
     print("iphone: boarding pass")
     ctx, page, errs = new_page(b, viewport={"width": 393, "height": 852}, device_scale_factor=3, is_mobile=True, has_touch=True)
@@ -945,7 +1064,7 @@ def test_updates(b):
     try:   # a release must bump the tag: compare with what's live (origin/main)
         live_html = subprocess.run(["git", "-C", str(root), "show", "origin/main:index.html"], capture_output=True, text=True).stdout
         live_ver = (_re.findall(r'app\.js\?v=([\w.-]+)', live_html) or [""])[0]
-        changed = subprocess.run(["git", "-C", str(root), "diff", "--quiet", "origin/main", "--", "app.js", "styles.css", "db.js"]).returncode != 0
+        changed = subprocess.run(["git", "-C", str(root), "diff", "--quiet", "origin/main", "--", "app.js", "styles.css", "db.js", "vendor"]).returncode != 0
         ok(not changed or ver != live_ver, f"app files changed since the live version, so the version tag is bumped (live {live_ver or 'none'}, now {ver})")
     except Exception as e:
         print("  (skipped the version-bump check: " + str(e) + ")")

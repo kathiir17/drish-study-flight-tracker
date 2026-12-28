@@ -68,6 +68,10 @@ each sees the other's plane on their globe.
   flown (km or miles toggle). filters: year and module; the count and
   total follow them, and leaving the tab clears them. tapping a pass shows its route on the
   globe. deleting one needs two taps.
+- **passport:** the button at the top of the passes tab opens a booklet you turn by dragging a
+  corner (or a tap, ‹ ›, arrow keys): cover, pilot page, a stamp for every city landed in with
+  the date of the first landing, then every boarding pass by month. built from the saved
+  flights each time it opens. drish's is deep maroon, kathiir's is navy and kept plain.
 - **map tab:** every landed flight drawn on the globe, coloured by the continent it
   landed in (europe blue, asia amber, africa rose, north america violet, south america
   green, oceania cyan). a route flown more than once is one arc that gets thicker and
@@ -131,6 +135,7 @@ each sees the other's plane on their globe.
 |---|---|
 | `index.html` | page structure. no build step, no framework. |
 | `styles.css` | all styling; colours, type and spacing are tokens at the top. |
+| `vendor/` | page-flip 2.0.7 (mit), the passport's page turn, with one small fix noted at its top. |
 | `app.js` | the app, in labelled sections: cities and continents, globe drawing, camera and touch, audio, pilots, pomodoro, flight timing, the other pilot, interface, modules, boarding passes, flight map (and replay), stats and badges. |
 | `db.js` | the only file that talks to the database. exposes `window.DB` (`loadFlights`, `addFlight`, `deleteFlight`, `loadModules`, `addModule`, `saveProgress`, `saveLive`, `watchLive`, `watchFlights`) and fires `db-ready`. |
 | `firestore.rules` | database security rules (see below). |
