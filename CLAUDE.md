@@ -42,7 +42,9 @@ The filename must stay `index.html` for Pages to serve it.
 - Two pilots (app.js "Pilots", REVAMP.md phase 5): drish and kdot. `pilot` is only ever
   "kathiir"; NO `pilot` = drish (all her data, and everything she saves: never add it to
   hers). Every device is drish's unless switched by `?pilot=kathiir` (`?pilot=drish` back) or
-  5 taps on the stats version line; localStorage `pilot` exists only on kdot's devices. Every
+  5 taps on the stats version line; localStorage `pilot` exists only on kdot's devices. Planes
+  (`PLANE_COLOURS`): drish forest green, kdot crimson, both with the gold glow and trail; the map
+  replay's plane matches. Every
   view reads `loadMine()` (the device pilot's flights), never `DB.loadFlights()`, except `seq`,
   which counts everyone's. A flight keeps the pilot it took off with. Her app must look and
   behave exactly as before: `tests/her_view.py` (run `old` on the previous commit and `new` on

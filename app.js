@@ -1057,8 +1057,10 @@ function drawRoute(from, to, prog, withPlane, paused, t) {
     ctx.strokeStyle = `rgba(168,183,207,${(0.55 * (1 - k)).toFixed(3)})`; ctx.lineWidth = 1.5;
     ctx.beginPath(); ctx.arc(p.sx, p.sy, 10 + k * 18, 0, Math.PI * 2); ctx.stroke();
   }
-  drawPlane(p.sx, p.sy, ang, paused ? null : 'rgba(255,189,90,0.9)', paused ? '#a8b7cf' : '#fff4dc');
+  drawPlane(p.sx, p.sy, ang, paused ? null : 'rgba(255,189,90,0.9)', paused ? '#a8b7cf' : PLANE_COLOURS[pilotOf(flight)]);
 }
+// Each pilot's plane: drish forest green, kdot crimson. The glow and contrail are gold for both.
+const PLANE_COLOURS = { drish: '#2f8f4e', kathiir: '#ff4057' };
 function drawPlane(x, y, ang, glow, fill) {
   ctx.save();
   ctx.translate(x, y); ctx.rotate(ang);
@@ -3243,7 +3245,7 @@ function drawReplayFlight() {
   const p = project(...slerp(a, b, e));
   if (!p.vis) return;
   const q = project(...slerp(a, b, Math.min(1, e + 0.004))), back = project(...slerp(a, b, Math.max(0, e - 0.004)));
-  drawPlane(p.sx, p.sy, Math.atan2(q.sy - back.sy, q.sx - back.sx), hexA(col, 0.9), '#fff4dc');
+  drawPlane(p.sx, p.sy, Math.atan2(q.sy - back.sy, q.sx - back.sx), hexA(col, 0.9), PLANE_COLOURS[pilot()]);
 }
 
 btnReplay.addEventListener('click', () => { replay ? stopReplay() : askReplay(); });

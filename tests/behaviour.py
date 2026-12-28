@@ -1271,6 +1271,35 @@ def test_pilots_kdot(b):
     ok(not errs, "no console errors: " + str(errs))
     ctx.close()
 
+def test_pilots_planes(b):
+    print("two pilots: each pilot's plane colour")
+    # the colour in the middle of the plane, mid-atlantic, read from the canvas itself
+    PIXEL = """([x, y]) => { const k = ctx.getTransform().a; return [...ctx.canvas.getContext('2d').getImageData(Math.round(x * k), Math.round(y * k), 1, 1).data].slice(0, 3); }"""
+    SPY = """(() => { const real = drawPlane; drawPlane = (x, y, ...rest) => { real(x, y, ...rest);
+      window.__px = (%s)([x, y]); window.__glow = rest[1]; }; })()""" % PIXEL
+    def near(a, z): return a and max(abs(i - j) for i, j in zip(a, z)) <= 6
+    for who, query, rgb in [("drish", "", (47, 143, 78)), ("kathiir", "?pilot=kathiir", (255, 64, 87))]:
+        ctx, page, errs = new_page(b, viewport={"width": 1440, "height": 900}, device_scale_factor=3)
+        page.add_init_script(KDOT_DATA)
+        page.goto(BASE + query); page.wait_for_timeout(1500)
+        page.evaluate(SPY)
+        fly_route(page, "london", "new york", "ethics")
+        page.evaluate("flight.virtMs = flight.totalMs / 2; flight.lastT = Date.now()"); page.wait_for_timeout(1500)
+        px = page.evaluate("window.__px")
+        ok(near(px, rgb), f"{who}'s plane in flight is {rgb} (drawn {px})")
+        ok("255,189,90" in (page.evaluate("window.__glow") or ""), f"{who}'s plane keeps the gold glow")
+        page.click("#btn-pause"); page.wait_for_timeout(400)
+        px = page.evaluate("window.__px")
+        ok(near(px, (168, 183, 207)), f"{who}'s plane is still grey while paused (drawn {px})")
+        page.click("#btn-stop"); page.click("#btn-stop"); page.wait_for_timeout(300)
+        page.evaluate("window.__px = null")
+        page.click(".tab[data-view=map]"); page.wait_for_timeout(800)
+        page.evaluate("replaySpeed = 0.5; startReplay()"); page.wait_for_timeout(1250)
+        px = page.evaluate("window.__px")
+        ok(near(px, rgb), f"{who}'s map replay plane matches (drawn {px})")
+        ok(not errs, "no console errors: " + str(errs))
+        ctx.close()
+
 # ── running them ──────────────────────────────────────────
 #   behaviour.py                  every group, WORKERS at a time, slowest first
 #   behaviour.py pilots map       only the groups with "pilots" or "map" in their name

@@ -162,7 +162,8 @@ each sees the other. drish has agreed.
   all**: every device is drish's unless switched with the link `?pilot=kathiir` or 5 taps on the
   stats version line (for home-screen apps, which keep their own storage). kdot's devices show
   "· kdot" on that line. tests/her_view.py proves her whole view is the same as before.
-- **planes:** drish green, kdot red (exact red picked from side-by-side variants).
+- **planes** (built 28 dec 2026): drish forest `#2f8f4e`, kdot crimson `#ff4057`, gold glow and
+  trail on both; grey while paused; the map replay's plane matches.
 - **see each other:** each other's stats, passes and map (drish / kathiir / both).
 - **the other plane is always visible:** flying along its route, or parked at their last
   landed city when not flying; a marker on the globe's rim when it's round the back (tap
@@ -175,6 +176,10 @@ each sees the other. drish has agreed.
   and are saved when they happen (saved flights don't record speed changes, so positions
   can't be rebuilt later).
 - **not doing:** real sign-in, app blocking / live activities (native only), leagues.
+
+**order from 28 dec 2026 (kdot's call):** live planes (4) next, then the 2026 passport (2) for
+drish only (kdot has no 2026 flights), then each other's stats (3). to discuss: what kdot uses the
+app for after the cfa exam (may 2027), when kdot probably won't be studying much.
 
 ### sessions (session = build → check locally → fix → push; times from past commits)
 
