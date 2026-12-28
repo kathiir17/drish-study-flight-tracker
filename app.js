@@ -1640,7 +1640,7 @@ function land() {
   flight.activeMs = Math.max(0, (landT - flight.startT) - flight.pausedMs);   // real study time, pauses left out
   pomo = null;
   persistFlight(); // clears the stored in-progress flight
-  reportProgress(flight, 'landed', flight.activeMs);
+  reportProgress(flight, 'flying', flight.activeMs);   // the final minutes; 'landed' only once it's saved (saveToHistory)
   playChime('landing');
   landLivePass();
   here = flight.to; landedIn.add(flight.to.n);
@@ -1689,6 +1689,8 @@ function resumeFlight() {
 // (paused for a day, or stopped), his app also keeps progress/{flightId} up to date: at
 // takeoff, pause, resume, stop and landing, every 10 minutes of study, and when the app goes
 // to the background. realMin = real study time, pauses left out (same as a landed flight's).
+// 'landed' is written only AFTER the flight is saved: the dash reads "landed, but no flight" as
+// "deleted" and hides the hours, so a save that failed must not say landed.
 // Drish's flights never write this. Never awaited: the write settles in the background.
 const PROGRESS_EVERY = 10 * 60000;
 function reportProgress(f, state, realMs) {
@@ -2514,6 +2516,7 @@ async function saveToHistory(f, landT) {
     };
     if (f.pilot === 'kathiir') rec.pilot = 'kathiir';   // drish's flights never carry a pilot field
     await DB.addFlight(rec);
+    reportProgress(f, 'landed', f.activeMs);
     // any badges this landing earned show on the landed card
     try {
       const had = earnedIds(h), now = BADGES.filter(b => earnedIds([...h, rec]).has(b.id) && !had.has(b.id));
@@ -2525,6 +2528,13 @@ async function saveToHistory(f, landT) {
   } catch(e) {
     console.error(e);
     setPill('couldn’t save this flight. check your connection.');
+    // refused because another tab already saved this same flight? then it has landed after all
+    if (f.pilot === 'kathiir') {
+      try {
+        const DB = await dbReady;
+        if ((await DB.loadFlights()).some(x => x.id === f.id)) reportProgress(f, 'landed', f.activeMs);
+      } catch(e2) { console.error(e2); }
+    }
   } finally {
     savesRunning--;
   }

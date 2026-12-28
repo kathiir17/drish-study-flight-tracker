@@ -218,7 +218,9 @@ leave these true:
   `progress/{flightId}` = `{pilot:"kathiir", from, to, module?, startedAt, realMin, state
   ("flying" | "paused" | "stopped" | "landed"), updatedAt}`, kdot's flights only, written at
   takeoff, pause, resume, stop and landing, every 10 min of study and when the app goes to the
-  background. realMin leaves pauses out (same as the landed flight's). the dash keeps one
+  background. at landing the final minutes go first (still "flying"); "landed" is written only
+  once the flight is saved, because the dash hides "landed, but no flight" as deleted.
+  realMin leaves pauses out (same as the landed flight's). the dash keeps one
   session per flight id: it's made from `progress` and its minutes are updated as they grow
   (topic and note kept). the landed flight's `realMin` is final. it's the only doc the rules let
   anyone update (pilot, route and start fixed); never deleted.
