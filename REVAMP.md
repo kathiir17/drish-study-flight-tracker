@@ -204,6 +204,10 @@ save minutes in dash" (drish's unchanged); "you're here" in the pilot's colour.
   `flight` for the pilot: it needs the pilot passed in to draw the other's plane.
 - parked = the `to` of the other's newest flight. `loadMine()` filters the other's flights out on
   purpose; keep that, and read the other's last landing separately.
+- suggested first step: a permanent local preview (e.g. `tests/preview.py`) with made-up flights,
+  shared between two tabs so each sees the other fly. open drish at `127.0.0.1` and kdot at
+  `localhost`: the browser keeps the pilot separately per address. never test-land as drish on
+  the live site or port 8001 (live database).
 - cover: two devices, a stop or landing that never arrived (hide after the expected landing),
   device clocks that disagree, offline, the other's flight saved while this app was closed.
 - order: rules in `firestore.rules` → kdot publishes them in the firebase console → then push the
