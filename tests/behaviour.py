@@ -1,5 +1,6 @@
 # Behaviour tests in WebKit with a fake database (live data never touched).
-import sys, json
+import sys, json, re, inspect, subprocess, time
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from playwright.sync_api import sync_playwright
 import quiet  # noqa: F401  (mutes the chimes)
 
@@ -46,9 +47,24 @@ def fly_click(page):
 def city_xy(page, name):
     return page.evaluate(f"(() => {{ const p = projectLL(findCity('{name}').lat, findCity('{name}').lng); return [p.sx, p.sy, p.vis]; }})()")
 
-with sync_playwright() as p:
-    b = p.webkit.launch()
+# ── two pilots ────────────────────────────────────────
+# kdot's flight (newest seq, a city she's never been to, this week) and modules mixed in:
+# her view must never show them; his must show only his. tests/her_view.py compares her
+# whole view with the app before two pilots.
+KDOT_DATA = """
+  window.__extra = [{id:'k1', seq:50, from:'tokyo', to:'seoul', km:1160, dur:'1h 30m', realDur:null,
+    date:'05/12/2026', flightMin:90, realMin:90, startedAt:'2026-12-05T09:00:00Z', endedAt:'2026-12-05T10:30:00Z',
+    module:'ethics', pilot:'kathiir'}];
+  window.__modules = [{name:'anatomy revision', pilot:null}, {name:'fsa drills', pilot:'kathiir'}];
+"""
+def fly_route(page, a, z, module=None):
+    page.evaluate(f"sel.from = findCity('{a}'); sel.to = findCity('{z}'); renderState(); chooseModule({json.dumps(module)})")
+    page.click("[data-speed='1']")
+    fly_click(page); page.wait_for_timeout(300)
+def progress(page): return page.evaluate("window.__progress || []")
 
+# ── groups: each has its own browser session, so they can run side by side ──
+def test_basics(b):
     print("mac: choosing a route")
     ctx, page, errs = new_page(b, viewport={"width": 1440, "height": 900})
     page.goto(BASE); page.wait_for_timeout(1500)
@@ -127,6 +143,7 @@ with sync_playwright() as p:
     ok(not errs, "no console errors: " + str(errs))
     ctx.close()
 
+def test_camera(b):
     print("camera maths")
     ctx, page, errs = new_page(b, viewport={"width": 1440, "height": 900})
     page.goto(BASE); page.wait_for_timeout(1500)
@@ -330,6 +347,7 @@ with sync_playwright() as p:
     ok(not errs, "no console errors: " + str(errs))
     ctx.close()
 
+def test_flight_and_pause(b):
     print("flight profile and pause")
     ctx, page, errs = new_page(b, viewport={"width": 1440, "height": 900})
     page.goto(BASE); page.wait_for_timeout(1200)
@@ -402,6 +420,7 @@ with sync_playwright() as p:
     page.evaluate("stopFlight()")
     ctx.close()
 
+def test_offline_db(b):
     print("real db.js with no connection (nothing can reach the live database)")
     ctx = b.new_context(viewport={"width": 1440, "height": 900})
     ctx.route("**/firestore.googleapis.com/**", lambda r: r.abort())   # every server request fails
@@ -418,6 +437,7 @@ with sync_playwright() as p:
     ok(not errs, "no page errors: " + str(errs))
     ctx.close()
 
+def test_modules(b):
     print("modules")
     ctx, page, errs = new_page(b, viewport={"width": 1440, "height": 900})
     page.goto(BASE); page.wait_for_timeout(1200)
@@ -485,6 +505,7 @@ with sync_playwright() as p:
     ok(not errs, "no console errors: " + str(errs))
     ctx.close()
 
+def test_modules_iphone(b):
     print("iphone: module picker")
     ctx, page, errs = new_page(b, viewport={"width": 393, "height": 852}, device_scale_factor=3, is_mobile=True, has_touch=True)
     page.goto(BASE); page.wait_for_timeout(1000)
@@ -495,6 +516,7 @@ with sync_playwright() as p:
     ok(not errs, "no console errors: " + str(errs))
     ctx.close()
 
+def test_recentre(b):
     print("recentre")
     ctx, page, errs = new_page(b, viewport={"width": 1440, "height": 900})
     page.goto(BASE); page.wait_for_timeout(1200)
@@ -521,6 +543,7 @@ with sync_playwright() as p:
     ok(not errs, "no console errors: " + str(errs))
     ctx.close()
 
+def test_recentre_iphone(b):
     print("iphone: recentre")
     ctx, page, errs = new_page(b, viewport={"width": 393, "height": 852}, device_scale_factor=3, is_mobile=True, has_touch=True)
     page.goto(BASE); page.wait_for_timeout(1000)
@@ -532,6 +555,7 @@ with sync_playwright() as p:
     ok(not errs, "no console errors: " + str(errs))
     ctx.close()
 
+def test_passes(b):
     print("boarding passes: data")
     ctx, page, errs = new_page(b, viewport={"width": 1440, "height": 900})
     page.goto(BASE); page.wait_for_timeout(1500)
@@ -548,7 +572,6 @@ with sync_playwright() as p:
     ok(page.evaluate("routeMs(routeKm(findCity('krasnoyarsk'), findCity('irkutsk'))) / 60000") < 90, "krasnoyarsk is no longer stuck (irkutsk under 1h30)")
     ok(page.evaluate("[findCity('london').a, findCity('tokyo').a, findCity('jaffna').a].join()") == "LHR,HND,JAF", "london LHR, tokyo HND, jaffna JAF")
     sg = page.evaluate("[seatGate('abc123'), seatGate('abc123'), seatGate('zzz999')]")
-    import re
     ok(sg[0] == sg[1] and sg[0] != sg[2], f"seat and gate never change for a flight ({sg[0]['seat']}, gate {sg[0]['gate']})")
     ok(all(re.fullmatch(r"([1-9]|[1-3][0-9])[A-F]", x["seat"]) and re.fullmatch(r"[A-G]([1-9]|[1-3][0-9]|40)", x["gate"]) for x in sg), "seat like 14C, gate like B23")
 
@@ -635,6 +658,7 @@ with sync_playwright() as p:
     ok(not errs, "no console errors: " + str(errs))
     ctx.close()
 
+def test_passes_iphone(b):
     print("iphone: boarding pass")
     ctx, page, errs = new_page(b, viewport={"width": 393, "height": 852}, device_scale_factor=3, is_mobile=True, has_touch=True)
     page.goto(BASE); page.wait_for_timeout(1000)
@@ -648,6 +672,7 @@ with sync_playwright() as p:
     ok(not errs, "no console errors: " + str(errs))
     ctx.close()
 
+def test_touch_ipad(b):
     print("ipad: touch")
     ctx, page, errs = new_page(b, viewport={"width": 1180, "height": 820}, device_scale_factor=2, is_mobile=True, has_touch=True)
     page.goto(BASE); page.wait_for_timeout(1500)
@@ -670,6 +695,7 @@ with sync_playwright() as p:
     ok(not errs, "no console errors: " + str(errs))
     ctx.close()
 
+def test_speed_and_zoom(b):
     print("speed control")
     ctx, page, errs = new_page(b, viewport={"width": 1440, "height": 900})
     page.goto(BASE); page.wait_for_timeout(800)
@@ -713,6 +739,7 @@ with sync_playwright() as p:
     ok(not errs, "no console errors: " + str(errs))
     ctx.close()
 
+def test_map_and_stats(b):
     print("flight map")
     ctx, page, errs = new_page(b, viewport={"width": 1440, "height": 900})
     page.add_init_script("""window.__extra = [
@@ -846,6 +873,7 @@ with sync_playwright() as p:
     ok(not errs, "no console errors: " + str(errs))
     ctx.close()
 
+def test_panel_iphone(b):
     print("iphone: bottom panel")
     ctx, page, errs = new_page(b, viewport={"width": 393, "height": 852}, device_scale_factor=3, is_mobile=True, has_touch=True)
     page.goto(BASE); page.wait_for_timeout(1000)
@@ -859,6 +887,7 @@ with sync_playwright() as p:
     ok(not errs, "no console errors: " + str(errs))
     ctx.close()
 
+def test_updates(b):
     print("updates")
     import re as _re, subprocess, pathlib
     root = pathlib.Path(__file__).resolve().parent.parent
@@ -896,6 +925,7 @@ with sync_playwright() as p:
     ok(not errs, "no console errors: " + str(errs))
     ctx.close()
 
+def test_suggestions(b):
     print("suggestions: fly from where you are")
     ctx, page, errs = new_page(b, viewport={"width": 1440, "height": 900})
     page.goto(BASE); page.wait_for_timeout(1500)
@@ -942,6 +972,7 @@ with sync_playwright() as p:
     ok(not errs, "no console errors: " + str(errs))
     ctx.close()
 
+def test_suggestions_empty(b):
     print("suggestions: no flights yet")
     ctx, page, errs = new_page(b, viewport={"width": 1440, "height": 900})
     page.add_init_script("window.__noFlights = true")
@@ -950,6 +981,7 @@ with sync_playwright() as p:
     ok(not errs, "no console errors: " + str(errs))
     ctx.close()
 
+def test_fun_facts(b):
     print("fun facts")
     ctx, page, errs = new_page(b, viewport={"width": 1440, "height": 900})
     page.goto(BASE); page.wait_for_timeout(1500)
@@ -991,6 +1023,7 @@ with sync_playwright() as p:
     ok(not errs, "no console errors: " + str(errs))
     ctx.close()
 
+def test_fun_facts_iphone(b):
     print("iphone: fun facts by tapping")
     ctx, page, errs = new_page(b, viewport={"width": 390, "height": 844}, device_scale_factor=3, is_mobile=True, has_touch=True)
     page.goto(BASE); page.wait_for_timeout(3500)
@@ -1004,6 +1037,7 @@ with sync_playwright() as p:
     ok(not errs, "no console errors: " + str(errs))
     ctx.close()
 
+def test_recent_flights(b):
     print("recent flights glow and nearby from anywhere")
     ctx, page, errs = new_page(b, viewport={"width": 1440, "height": 900})
     page.goto(BASE); page.wait_for_timeout(1500)
@@ -1035,6 +1069,7 @@ with sync_playwright() as p:
     ok(not errs, "no console errors: " + str(errs))
     ctx.close()
 
+def test_globe_ipad(b):
     print("ipad: globe never stays squished")
     ctx, page, errs = new_page(b, viewport={"width": 1180, "height": 820}, device_scale_factor=2, is_mobile=True, has_touch=True)
     page.goto(BASE); page.wait_for_timeout(1000)
@@ -1057,6 +1092,7 @@ with sync_playwright() as p:
     ok(not errs, "no console errors: " + str(errs))
     ctx.close()
 
+def test_sky(b):
     print("sky: sun, comets and shooting stars")
     for name, opts in {"mac": dict(viewport={"width": 1440, "height": 900}),
                        "ipad": dict(viewport={"width": 1180, "height": 820}, is_mobile=True, has_touch=True),
@@ -1093,22 +1129,7 @@ with sync_playwright() as p:
     ok(not errs, "no console errors: " + str(errs))
     ctx.close()
 
-    # ── two pilots ────────────────────────────────────────
-    # kdot's flight (newest seq, a city she's never been to, this week) and modules mixed in:
-    # her view must never show them; his must show only his. tests/her_view.py compares her
-    # whole view with the app before two pilots.
-    KDOT_DATA = """
-      window.__extra = [{id:'k1', seq:50, from:'tokyo', to:'seoul', km:1160, dur:'1h 30m', realDur:null,
-        date:'05/12/2026', flightMin:90, realMin:90, startedAt:'2026-12-05T09:00:00Z', endedAt:'2026-12-05T10:30:00Z',
-        module:'ethics', pilot:'kathiir'}];
-      window.__modules = [{name:'anatomy revision', pilot:null}, {name:'fsa drills', pilot:'kathiir'}];
-    """
-    def fly_route(page, a, z, module=None):
-        page.evaluate(f"sel.from = findCity('{a}'); sel.to = findCity('{z}'); renderState(); chooseModule({json.dumps(module)})")
-        page.click("[data-speed='1']")
-        fly_click(page); page.wait_for_timeout(300)
-    def progress(page): return page.evaluate("window.__progress || []")
-
+def test_pilots_drish(b):
     print("two pilots: drish's device sees none of kdot's")
     ctx, page, errs = new_page(b, viewport={"width": 1440, "height": 900})
     page.add_init_script(KDOT_DATA)
@@ -1149,6 +1170,7 @@ with sync_playwright() as p:
     ok(not errs, "no console errors: " + str(errs))
     ctx.close()
 
+def test_pilots_old_flight(b):
     print("two pilots: an in-progress flight from before two pilots stays drish's")
     ctx, page, errs = new_page(b, viewport={"width": 1440, "height": 900})
     page.add_init_script("""if (!sessionStorage.getItem('seeded')) { sessionStorage.setItem('seeded', '1');
@@ -1160,6 +1182,7 @@ with sync_playwright() as p:
     ok(not errs, "no console errors: " + str(errs))
     ctx.close()
 
+def test_pilots_kdot(b):
     print("two pilots: kdot's device")
     ctx, page, errs = new_page(b, viewport={"width": 1440, "height": 900})
     page.add_init_script(KDOT_DATA)
@@ -1247,6 +1270,48 @@ with sync_playwright() as p:
     ok(page.evaluate("pilot()") == "drish" and page.evaluate("localStorage.getItem('pilot')") is None, "switching back to drish removes the setting")
     ok(not errs, "no console errors: " + str(errs))
     ctx.close()
-    b.close()
 
-print("\n" + ("ALL PASSED" if not fails else f"{fails} FAILED"))
+# ── running them ──────────────────────────────────────────
+#   behaviour.py                  every group, WORKERS at a time, slowest first
+#   behaviour.py pilots map       only the groups with "pilots" or "map" in their name
+#   behaviour.py --list           the group names
+# Each group runs in its own process (this file again, with --one). A group that crashes, or
+# stops before its last line, counts as a failure.
+WORKERS = 6
+DONE = "[group finished]"
+GROUPS = {n[5:]: f for n, f in list(globals().items()) if n.startswith("test_")}
+
+def run_one(name):
+    with sync_playwright() as p:
+        b = p.webkit.launch()
+        GROUPS[name](b)
+        b.close()
+    print(DONE)
+
+def run_group(name):
+    t0 = time.time()
+    r = subprocess.run([sys.executable, __file__, "--one", name], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    return r.stdout, r.returncode == 0 and DONE in r.stdout, time.time() - t0
+
+def waits(name):   # its fixed waits add up to roughly how long it takes
+    return sum(int(ms) for ms in re.findall(r"wait_for_timeout\((\d+)\)", inspect.getsource(GROUPS[name])))
+
+def main(args):
+    if args[:1] == ["--one"]: return run_one(args[1])
+    if args == ["--list"]: return print("\n".join(GROUPS))
+    unknown = [a for a in args if not any(a in n for n in GROUPS)]
+    if unknown: sys.exit(f"no group matches {', '.join(unknown)}. groups: {', '.join(GROUPS)}")
+    names = sorted((n for n in GROUPS if not args or any(a in n for a in args)), key=waits, reverse=True)
+    t0, passed, bad = time.time(), 0, []
+    with ThreadPoolExecutor(WORKERS) as pool:
+        for job in as_completed(jobs := {pool.submit(run_group, n): n for n in names}):
+            name, (text, finished, secs) = jobs[job], job.result()
+            n_fail = text.count("  FAIL ")
+            passed += text.count("  PASS ")
+            if n_fail or not finished: bad.append(f"{name} ({n_fail} failed{'' if finished else ', CRASHED'})")
+            print(f"\n━━ {name} · {secs:.0f} s\n" + text.replace(DONE + "\n", ""), end="", flush=True)
+    print(f"\n{len(names)} of {len(GROUPS)} groups · {passed} checks passed · {time.time() - t0:.0f} s")
+    print("ALL PASSED" if not bad else "FAILED: " + "; ".join(bad))
+    sys.exit(1 if bad else 0)
+
+if __name__ == "__main__": main(sys.argv[1:])

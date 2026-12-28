@@ -14,7 +14,9 @@ The filename must stay `index.html` for Pages to serve it.
 - Local: `python3 -m http.server 8001` → http://localhost:8001 (8000 is used by another
   project). Local runs use the LIVE database.
 - Tests: `tests/` (Playwright + WebKit, fake database; see tests/README.md). Run
-  `tests/behaviour.py` after every change and look at `tests/screenshots.py` output.
+  `tests/behaviour.py` after every change and look at `tests/screenshots.py` output. It runs its
+  groups side by side (~90 s); `tests/behaviour.py pilots` runs just the matching groups while
+  working, but always the full set before a push.
   Playwright (Python) + WebKit are installed; no node, no Chrome on this Mac.
 - Drish uses Safari, mainly on Mac and iPad, rarely iPhone, now mostly as the home-screen /
   dock app (its own cache: it only updates via the "Updates" check or a full quit + reopen).
