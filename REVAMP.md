@@ -203,7 +203,9 @@ layer (session 5) waits; "studying now" gets done next time kathiir works on the
 (`~/code/drish-passport-demo`, throwaway); deep maroon for drish (drish's favourite colour, like the old uk
 passport), navy and plain for kathiir; one passport for all years.
 
-**small job for after the passport release (agreed 28 dec 2026): count missed flights.** "flew to …
+**count missed flights: done** (1 jan 2027, version 2027-01-01a; `tellMissed` in app.js). changed from
+the note below: no 24 h limit (everything since this device last looked), and a stopped flight no longer
+hides landings before it. original note: "flew to …
 while you were away" only knows the other pilot's latest flight, so 2 or 8 flights read as one. wanted:
 1 = as now; 2 = "flew to seoul and tokyo while you were away"; 3+ = "flew 8 times while you were away,
 now in tokyo"; still flying = "flew 7 times while you were away, now on the way to tokyo ✈". count from
@@ -243,6 +245,29 @@ already brings both pilots' flights (app.js `announceOther`, `onFlights`).
    most landings owns it, map tab only (~45 min). optional: cabin sound (also unblocks the
    parked lock-screen idea), breaks as "meal service", frequent-flyer tiers, weekly joint
    quests and a nudge button (duolingo).
+
+### shared stats: decisions (1 jan 2027; replaces the older duel / cap / shared streak notes above)
+
+for curiosity and for showing people how the app works, with a hint of encouragement. stats tab only;
+passes and map get the switcher later. no rules change.
+
+- **switcher** in both apps, always opening on your own: "you / drish / both" on kathiir's, "you / kathiir /
+  both" on drish's.
+- **the other person's page:** same layout and week / month / all time, without "time per module" (modules
+  stay private); nothing on it opens their map or passes yet. no flights: "kathiir hasn't landed a flight yet".
+- **"both"**, top to bottom: this week's race, the trip around the world, a short side-by-side (hours,
+  flights, countries, badges).
+- **race:** landed flights only, monday to sunday, two bars (green / crimson) to **12 h flat for both**. no
+  daily cap. at 12 h: gold glow and "goal reached 🎉", hours keep counting; no chime, no message. 0 h shows
+  as 0 h. **revisit the 12 h in mid-march 2027** (kathiir's own plan rises to 18 h in april).
+- **last week's winner:** most hours, goal or not: a small 👑 by the name until next monday and "last week:
+  drish 9 h, kathiir 7 h". a tie = both, no flights = none. no popup.
+- **around the world together:** both pilots' real study time added up, at cruise speed (850 km/h, ~47 h a
+  lap), from monday 4 january 2027. a slim line with a little plane: "lap 1 · 34% · 16 h together". never
+  resets, then lap 2. nothing on the globe.
+- **maybe later:** double weeks (both hit the goal). **not doing:** demo mode.
+- **order:** the missed flights message (own push), then switcher + "both" in one push after kathiir has
+  tried them locally.
 
 ### kathiir's dash reads kathiir's flights (agreed 6 dec 2026)
 

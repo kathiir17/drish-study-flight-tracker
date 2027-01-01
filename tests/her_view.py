@@ -24,12 +24,13 @@ MODE, OUT = sys.argv[1], sys.argv[2]
 if MODE == "compare":
     a, z = json.load(open(sys.argv[2])), json.load(open(sys.argv[3]))
     RIM = {"btn-mine", "btn-mine:hidden", "btn-other", "btn-other:hidden"}   # the two rim buttons: each is itself, its icon and the icon's path
+    OTHERS = ("otherSeen", "otherKnown:kathiir")   # what this device has told about the other pilot
     ALLOWED = {
         "saved_seq": lambda x, y: True,
         "ids_start": lambda x, y: x == [i for i in y if i not in RIM],
         "ids_end": lambda x, y: x == [i for i in y if i not in RIM],
         "elements_start": lambda x, y: y == x + 6,
-        "localStorage_keys": lambda x, y: x == [k for k in y if k != "otherSeen"],
+        "localStorage_keys": lambda x, y: [k for k in x if k not in OTHERS] == [k for k in y if k not in OTHERS],
     }
     for d in (a, z):   # the version line changes with every release
         for k in d:
@@ -86,7 +87,7 @@ window.DB = {
   addModule: async (n, p) => { window.__addedModules.push([n, p]); return n; },
   saveProgress: async p => { window.__progress.push(JSON.parse(JSON.stringify(p))); },
   saveLive: async () => {},
-  watchFlights: cb => cb(flights),
+  watchFlights: cb => cb(flights, true),
   watchLive: (who, cb) => cb({ flightId: 'k9', from: 'tokyo', to: 'sydney', startedAt: new Date(Date.now() - 3600000), virtMs: 0,
                                lastT: new Date(Date.now() - 3600000), speed: 1, state: 'flying' }, true),
 };

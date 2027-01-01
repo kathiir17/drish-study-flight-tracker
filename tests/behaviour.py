@@ -21,7 +21,7 @@ window.DB = {
   addModule: async (n, p) => { (window.__added = window.__added || []).push(n); (window.__addedPilot = window.__addedPilot || []).push(p ?? null); return n; },
   saveProgress: async p => { (window.__progress = window.__progress || []).push(JSON.parse(JSON.stringify(p))); },
   saveLive: async (who, l) => { (window.__live = window.__live || []).push([who, JSON.parse(JSON.stringify(l))]); },
-  watchFlights: cb => { window.__flightsNow = list => cb(list || [...flights, ...(window.__extra || [])]); window.__flightsNow(); },
+  watchFlights: cb => { window.__flightsNow = (list, fresh = true) => cb(list || [...flights, ...(window.__extra || [])], fresh); window.__flightsNow(); },
   watchLive: (who, cb) => { window.__watching = who; window.__push = (l, fresh = true) => cb(l && { ...l, startedAt: new Date(l.startedAt), lastT: new Date(l.lastT) }, fresh); window.__push(window.__liveNow || null); },
 };
 window.dispatchEvent(new Event('db-ready'));
@@ -940,10 +940,10 @@ def test_map_and_stats(b):
     ok(page.is_visible("#map-from") and page.is_visible("#map-to"), "tapping the dates opens exact date pickers")
     ok(page.input_value("#map-from") == "2026-11-11", "they show the slider's range " + page.input_value("#map-from"))
     page.fill("#map-to", "2026-11-13"); page.dispatch_event("#map-to", "change")
-    ok(page.inner_text("#map-summary").startswith("2 flights") and page.inner_text("#map-dates") == "11 nov – 13 nov", "custom range 11–13 nov: " + page.inner_text("#map-summary"))
+    ok(page.inner_text("#map-summary").startswith("2 flights") and page.inner_text("#map-dates") .replace(" 2026", "") == "11 nov – 13 nov", "custom range 11–13 nov: " + page.inner_text("#map-summary"))
     ok(page.evaluate("mapState.d1") == page.evaluate("dayNum(new Date(2026, 10, 13))") and page.evaluate("+document.getElementById('map-d1').value") == page.evaluate("mapState.d1"), "the slider follows the typed dates")
     page.fill("#map-from", "2026-11-20"); page.dispatch_event("#map-from", "change")
-    ok(page.inner_text("#map-dates") == "13 nov", "a from-date after the to-date is held at the to-date")
+    ok(page.inner_text("#map-dates").replace(" 2026", "") == "13 nov", "a from-date after the to-date is held at the to-date")
     page.screenshot(path="/tmp/map-custom.png")
     page.click("#map-dates")
     ok(page.is_hidden("#map-custom"), "tapping the dates again closes the pickers")
@@ -1411,6 +1411,8 @@ def test_pilots_kathiir(b):
     ok(page.evaluate("pilot()") == "drish" and page.evaluate("flight && flight.pilot") == "kathiir", "after a refresh the flight is still kathiir's (it took off as his)")
     page.evaluate("localStorage.setItem('pilot', 'kathiir')")
     page.reload(); page.wait_for_timeout(1500)
+    page.wait_for_timeout(1700)
+    ok("while you were away" not in page.evaluate("pillTarget"), "a device that switched pilot doesn't count all of drish's flights as missed")
     page.click(".tab[data-view=stats]"); page.wait_for_timeout(300)
     for _ in range(5): page.click("#app-version")
     page.wait_for_timeout(200)
@@ -1722,15 +1724,16 @@ def test_live_news(b):
     page.evaluate(HIDE); push(page, fid="o6", to="delhi", ago=10 * 60000)
     ok("delhi" not in pill(), "app in the background: waits")
     page.evaluate("delete document.hidden; onReturn()")
+    page.wait_for_timeout(1700)
     ok(pill() == "kathiir is on the way to delhi ✈" and chimes() == [], "on coming back: on the way, no chime")
-    page.evaluate(HIDE); push(page, state="landed", fid="o7", to="lima", ago=HOUR, start=5 * HOUR); page.evaluate("delete document.hidden; onReturn()")
+    page.evaluate(HIDE); push(page, state="landed", fid="o7", to="lima", ago=HOUR, start=5 * HOUR); theirs(page, ("o7", "lima")); page.evaluate("delete document.hidden; onReturn()"); page.wait_for_timeout(1700)
     ok(pill() == "kathiir flew to lima while you were away", "landed meanwhile: flew there while you were away")
     push(page, state="landed", fid="o8", to="cairo", ago=26 * HOUR, start=30 * HOUR)
     ok("cairo" not in pill(), "older than a day: not mentioned")
     push(page, state="landed", fid="o9", to="perth", ago=0, start=5000)
     ok(pill() == "kathiir landed in perth 🎉" and chimes() == ["other"], "a whole flight in seconds (test speeds): just the landing")
     # landings
-    push(page, fid="p1", to="cairo", ago=0, start=HOUR); chimes()
+    push(page, fid="p1", to="cairo", ago=0, start=HOUR); chimes(); page.wait_for_timeout(1700)
     ok("cairo" in pill(), "(in the air)")
     push(page, state="landed", fid="p1", to="cairo", ago=1000, start=HOUR)
     ok(pill() == "kathiir landed in cairo 🎉" and chimes() == ["other"], "landing: message and chime")
@@ -1740,9 +1743,9 @@ def test_live_news(b):
     push(page, state="landed", fid="p2", to="lima", ago=0, start=HOUR)
     ok(pill() == "kathiir landed in lima 🎉" and chimes() == [], "landing while she's mid-flight: message, no chime")
     page.click("#btn-stop"); page.click("#btn-stop"); chimes()
-    push(page, fid="p3", to="delhi"); page.evaluate(HIDE); push(page, state="landed", fid="p3", to="delhi", ago=HOUR, start=3 * HOUR)
+    push(page, fid="p3", to="delhi"); page.evaluate(HIDE); push(page, state="landed", fid="p3", to="delhi", ago=HOUR, start=3 * HOUR); theirs(page, ("o7", "lima"), ("p3", "delhi"))
     ok("landed" not in pill(), "landed while her app is in the background: waits")
-    chimes(); page.evaluate("delete document.hidden; onReturn()")
+    chimes(); page.evaluate("delete document.hidden; onReturn()"); page.wait_for_timeout(1700)
     ok(pill() == "kathiir has landed in delhi" and chimes() == [], "then says so when she's back, no chime")
     push(page, fid="p4", to="rome"); push(page, state="stopped", fid="p4", to="rome")
     ok(pill() == "kathiir took off for rome ✈", "a stop after takeoff says nothing")
@@ -1753,6 +1756,63 @@ def test_live_news(b):
     ctx.add_init_script("window.__liveNow = { flightId: 'o9', from: 'london', to: 'perth', startedAt: Date.now() - 5000, virtMs: 0, lastT: Date.now(), speed: 1, state: 'flying' };")
     page.reload(); page.wait_for_timeout(1500)
     ok("perth" not in pill(), "once per flight, even after a refresh")
+    ok(not errs, "no console errors: " + str(errs))
+    ctx.close()
+
+def theirs(page, *fl, mins_ago=60, fresh=True):   # kathiir's saved flights, oldest first: (id, destination)
+    rows = [{"id": i, "seq": 100 + n, "from": "london", "to": to, "km": 1, "pilot": "kathiir", "date": "01/01/2027"} for n, (i, to) in enumerate(fl)]
+    page.evaluate(f"(() => {{ const e = new Date(Date.now() - {mins_ago} * 60000).toISOString(); window.__flightsNow({json.dumps(rows)}.map(f => ({{ ...f, endedAt: e }})), {json.dumps(fresh)}); }})()")
+
+def test_live_missed(b):
+    print("live planes: what you missed")
+    ctx, page, errs = new_page(b, viewport={"width": 1440, "height": 900})
+    page.goto(BASE); page.wait_for_timeout(2900)
+    page.evaluate(SPY_OTHER)
+    pill = lambda: page.evaluate("pillTarget")
+    chimes = lambda: page.evaluate("window.__chimes.splice(0)")
+    def away(*fl, live=None):   # the app goes to the back, things happen, it comes to the front
+        page.evaluate("showNote('x'); Object.defineProperty(document, 'hidden', { configurable: true, get: () => true }); null")
+        if live: push(page, **live)
+        theirs(page, *fl); page.wait_for_timeout(1700)
+        early = pill()
+        page.evaluate("delete document.hidden; onReturn()"); page.wait_for_timeout(1700)
+        ok(early == "x" and chimes() == [], "(silent, and nothing until the app is looked at)")
+        return pill()
+    F = [("a", "seoul"), ("b", "tokyo"), ("c", "lima"), ("d", "rome"), ("e", "cairo")]
+    down = lambda i, **k: dict(state="landed", fid=F[i][0], to=F[i][1], ago=HOUR, start=3 * HOUR, **k)
+    page.evaluate("localStorage.removeItem('otherKnown:kathiir'); other.known = null")
+    ok(away(*F[:2], live=down(1)) == "kathiir flew to tokyo while you were away", "first time on this version: just the latest, as before")
+    ok(away(*F[:2]) == "x", "looking again: nothing new")
+    ok(away(*F[:3], live=down(2)) == "kathiir flew to lima while you were away", "one flight")
+    ok(away(*F[:5], live=down(4)) == "kathiir flew to rome and cairo while you were away", "two flights: both named")
+    ok(away(live=dict(state="stopped", fid="s0", to="madrid")) == "x", "flights deleted: nothing")
+    ok(away(*F[:4], live=down(3)) == "kathiir flew 4 times while you were away, now in rome", "three or more: how many, and where now")
+    ok(away(*F[:5], live=dict(fid="f", to="delhi", ago=HOUR)) == "kathiir flew to cairo while you were away, now on the way to delhi ✈", "one, and in the air again")
+    ok(away(live=dict(fid="f", to="delhi", ago=HOUR)) == "x", "the one in the air was told: not again")
+    ok(away(*F[:2], live=dict(fid="g", to="delhi", ago=HOUR)) == "kathiir flew twice while you were away, now on the way to delhi ✈", "two, and in the air")
+    ok(away(*F, live=dict(fid="g", to="delhi", ago=HOUR)) == "kathiir flew 3 times while you were away, now on the way to delhi ✈", "three, and in the air")
+    ok(away(*F, ("h", "perth"), live=dict(state="stopped", fid="i", to="madrid", ago=60000)) == "kathiir flew to perth while you were away", "then a stopped one: the landing is told, the stop isn't")
+    ok(away(*F, ("h", "perth"), ("j", "bangkok"), ("k", "bangkok")) == "kathiir flew to bangkok twice while you were away", "the same city twice")
+    ok(away(*F, ("h", "perth"), ("j", "bangkok"), ("new", "lisbon")) == "kathiir flew to lisbon while you were away", "one deleted, and the next took its number: still counted")
+    # with the app open
+    page.evaluate("showNote('x')"); push(page, fid="m", to="cairo", ago=0, start=HOUR); chimes()
+    theirs(page, *F, ("h", "perth"), ("m", "cairo"), mins_ago=0); page.wait_for_timeout(2500)
+    ok(pill() == "x", "saved, but its landing news is a moment behind: waits for it")
+    push(page, state="landed", fid="m", to="cairo", ago=0, start=HOUR)
+    ok(pill() == "kathiir landed in cairo 🎉" and chimes() == ["other"], "then the usual landing message")
+    page.evaluate("showNote('x')"); page.wait_for_timeout(3200)
+    ok(pill() == "x", "and it isn't counted as missed as well")
+    theirs(page, *F, ("h", "perth"), ("m", "cairo"), ("n", "toronto"), fresh=False); page.wait_for_timeout(1700)
+    ok(pill() == "x", "this device's own old copy isn't news")
+    # closed and opened again, days later
+    known = page.evaluate("localStorage.getItem('otherKnown:kathiir')")
+    ok(json.loads(known) == [f[0] for f in F] + ["h", "m"], f"what this device knows is kept {known}")
+    rows = [dict(id=i, seq=s, pilot="kathiir", to=t, endedAt="2026-11-01T10:00:00Z", date="01/11/2026", km=1, **{"from": "london"}) for s, (i, t) in enumerate([*F, ("h", "perth"), ("m", "cairo"), ("n", "toronto"), ("o", "seoul"), ("p", "tokyo")], 100)]
+    ctx.add_init_script(f"window.__extra = {json.dumps(rows)};")
+    page.reload(); page.wait_for_timeout(3200)
+    ok(pill() == "kathiir flew 3 times while you were away, now in tokyo", "closed for weeks: everything since, however long ago")
+    page.reload(); page.wait_for_timeout(3200)
+    ok("while you were away" not in pill(), "opened again: told once")
     ok(not errs, "no console errors: " + str(errs))
     ctx.close()
 

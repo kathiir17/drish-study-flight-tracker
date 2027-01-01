@@ -143,11 +143,12 @@ function watchLive(who, cb) {
   }, e => console.warn("Live flight:", e.code));   // e.g. rules not published: no other plane, nothing else changes
 }
 
-// Calls cb(every flight) now and whenever one is saved or deleted, on any device.
+// Calls cb(every flight, fresh) now and whenever one is saved or deleted, on any device.
+// fresh = confirmed by the server, not just this device's own copy.
 function watchFlights(cb) {
-  return onSnapshot(flights, snap => {
+  return onSnapshot(flights, { includeMetadataChanges: true }, snap => {
     if (snap.metadata.fromCache && snap.empty) return;   // this device has no copy yet: wait for the server
-    cb(snap.docs.map(d => ({ id: d.id, ...d.data() })));
+    cb(snap.docs.map(d => ({ id: d.id, ...d.data() })), !snap.metadata.fromCache);
   }, e => console.warn("Flights:", e.code));
 }
 

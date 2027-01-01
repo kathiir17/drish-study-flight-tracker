@@ -1824,7 +1824,8 @@ const OTHER = pilot() === 'kathiir' ? 'drish' : 'kathiir';
 const OVERDUE_MS = 24 * 3600000;      // how long to trust a landing that was never reported
 const OTHER_SEEN_KEY = 'otherSeen';   // the last of their flights announced here (once each)
 const other = { live: null, prof: null, last: null, pending: null,   // last = the city they last landed in
-                shown: null, shownAt: 0, ghost: null };
+                shown: null, shownAt: 0, ghost: null,
+                flights: null, known: null, told: new Set(), onWay: null, newest: null, missedTimer: 0 };   // see tellMissed
 
 function reportLive(f, state) {
   if (!f || f.model !== 2) return;
@@ -1945,9 +1946,10 @@ $('btn-mine').addEventListener('click', () => turnTo(ownPlace(Date.now())));
 
 // Where they last landed, kept up to date as flights are saved or deleted on any device. Read
 // apart from loadMine, which keeps their flights out of every view.
-function onFlights(list) {
-  const f = list.filter(x => !isMine(x) && findCity(x.to)).sort((a, b) => b.seq - a.seq)[0];
-  other.last = f ? findCity(f.to) : null;
+function onFlights(list, fresh) {
+  const theirs = list.filter(x => !isMine(x) && findCity(x.to)).sort((a, b) => a.seq - b.seq);
+  other.last = theirs.length ? findCity(theirs[theirs.length - 1].to) : null;
+  if (fresh) { other.flights = theirs; announceOther(); }
 }
 
 function onOtherLive(l, fresh) {
@@ -1962,30 +1964,71 @@ function onOtherLive(l, fresh) {
   if (fresh && other.live && (l.state === 'flying' || l.state === 'paused')) other.sawInAir = l.flightId;
   if (fresh) { other.pending = other.live; announceOther(); }   // only the server's answer is news, not this device's old copy
 }
-// Tell the viewer about a takeoff and a landing, once each: as they happen (with a chime, unless
-// they're mid-flight themselves), or when they next look, if it was in the last day. A stop says
+// Tell the viewer about a takeoff and a landing, once each, as they happen (with a chime, unless
+// they're mid-flight themselves). What they weren't here for is left to tellMissed. A stop says
 // nothing. otherSeen = the flight's id once its takeoff is told, id + ':landed' once its landing is.
 const NEWS_FRESH_MS = 90000;
+const tellOther = text => showNote(`${pilotName(OTHER)} ${text}`);
 function announceOther() {
+  if (document.hidden) return;   // in the background: kept for when they come back
+  clearTimeout(other.missedTimer);
+  other.missedTimer = setTimeout(tellMissed, MISSED_WAIT_MS);
   const l = other.pending;
-  if (!l || document.hidden) return;   // in the background: kept for when they come back
+  if (!l) return;
   other.pending = null;
   let seen = other.seen;
   if (!seen) try { seen = localStorage.getItem(OTHER_SEEN_KEY); } catch(e) {}
   const landed = l.state === 'landed', done = l.flightId + ':landed';
   if (seen === done || (seen === l.flightId && !landed)) return;
-  const tell = text => { showNote(`${pilotName(OTHER)} ${text}`); };
   const chime = () => { if (uiState() !== 'flying') playChime('other'); };
   other.seen = landed ? done : l.flightId;
   try { localStorage.setItem(OTHER_SEEN_KEY, other.seen); } catch(e) {}
+  if (l.state === 'stopped') return;
   const now = Date.now();
-  if (l.state === 'stopped' || now - (landed ? l.lastT : l.startedAt) > 24 * 3600000) return;
-  if (landed) {   // lastT = the moment it landed
-    if (now - l.lastT < NEWS_FRESH_MS) { tell(`landed in ${l.to.n} 🎉`); chime(); }
-    else if (seen !== l.flightId) tell(`flew to ${l.to.n} while you were away`);
-    else if (other.sawInAir === l.flightId) tell(`has landed in ${l.to.n}`);   // (not after a reload: it may be old news)
-  } else if (now - l.startedAt < NEWS_FRESH_MS) { tell(`took off for ${l.to.n} ✈`); chime(); }
-  else if (!otherPlace(now).city) tell(`is on the way to ${l.to.n} ✈`);
+  if (now - (landed ? l.lastT : l.startedAt) < NEWS_FRESH_MS) {   // lastT = the moment it landed
+    if (landed) other.told.add(l.flightId);
+    tellOther(landed ? `landed in ${l.to.n} 🎉` : `took off for ${l.to.n} ✈`);
+    chime();
+  } else if (landed) { if (seen !== l.flightId) other.newest = l.flightId; }
+  else if (now - l.startedAt < 24 * 3600000) other.onWay = l.flightId;
+}
+
+// What they did since this device last looked, in one message and never with a chime. Every one of
+// their flights this device knows about is kept by id (otherKnown), so nothing is counted twice,
+// and one uploaded late or saved after a deleted one still counts. It waits a moment, because their
+// flights and their live flight arrive separately.
+const OTHER_KNOWN_KEY = 'otherKnown:' + OTHER,   // (by name: a device can switch pilot)
+      MISSED_WAIT_MS = 1500;
+function missedText(missed, flyingTo) {   // missed: their flights, oldest first; flyingTo: a city's name, or null
+  const n = missed.length, to = missed.map(f => findCity(f.to).n);
+  if (!n) return flyingTo ? `is on the way to ${flyingTo} ✈` : null;
+  const what = n === 1 ? `flew to ${to[0]}`
+    : n > 2 ? `flew ${n} times`
+    : flyingTo ? 'flew twice'
+    : to[0] === to[1] ? `flew to ${to[0]} twice` : `flew to ${to[0]} and ${to[1]}`;
+  return `${what} while you were away` + (flyingTo ? `, now on the way to ${flyingTo} ✈` : n > 2 ? `, now in ${to[n - 1]}` : '');
+}
+function tellMissed() {
+  if (document.hidden || !other.flights) return;
+  const now = Date.now(), l = other.live, ids = other.flights.map(f => f.id);
+  let known = other.known;
+  if (!known) try { known = JSON.parse(localStorage.getItem(OTHER_KNOWN_KEY)); } catch(e) {}
+  // the first time there's nothing to compare with: only their latest landing can be news
+  if (!Array.isArray(known)) known = ids.filter(id => !(l && id === other.newest && now - l.lastT < 24 * 3600000));
+  const had = new Set(known), missed = other.flights.filter(f => !had.has(f.id));
+  // a landing this second: the flight is here but the news of it isn't yet, so let that come first
+  if (l && l.state !== 'landed' && missed.some(f => f.id === l.flightId && now - asDate(f.endedAt) < NEWS_FRESH_MS)) {
+    other.missedTimer = setTimeout(tellMissed, MISSED_WAIT_MS);
+    return;
+  }
+  other.known = ids;
+  try { localStorage.setItem(OTHER_KNOWN_KEY, JSON.stringify(ids)); } catch(e) {}
+  const inAir = l && (l.state === 'flying' || l.state === 'paused') && !ids.includes(l.flightId) && !(otherPlace(now) || {}).city;
+  const onWay = inAir && other.onWay === l.flightId;
+  other.onWay = null;
+  if (missed.every(f => other.told.has(f.id)) && !onWay) return;   // nothing, or all told as it happened
+  if (missed.length === 1 && !inAir && other.sawInAir === missed[0].id) { tellOther(`has landed in ${findCity(missed[0].to).n}`); return; }
+  tellOther(missedText(missed, inAir ? l.to.n : null));
 }
 function watchOther() {
   dbReady.then(DB => {

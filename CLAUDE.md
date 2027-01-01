@@ -69,6 +69,9 @@ The filename must stay `index.html` for Pages to serve it.
   never arrives parks at the destination for 24 h. Takeoff and landing news
   (`announceOther`) = `showNote` (8 s over the pill, any tab) + chime 'other', once each per flight
   (`otherSeen`), no chime while the viewer is in flight. A stop is never announced.
+  Flights they landed while this device wasn't looking are told in one silent message (`tellMissed`,
+  `missedText`: "flew 8 times while you were away, now in tokyo"), however long ago: the device keeps the ids
+  of their flights it knows about (`otherKnown:{pilot}`), only from server-confirmed lists (`watchFlights`' `fresh`).
 - Rules live in `firestore.rules`, applied by pasting into the Firebase console
   (Firestore → Rules → Publish). Anyone can read, add a well-formed flight/module, or
   delete a flight; only `progress` and `live` docs can be edited. The rules whitelist exact fields and limits:
