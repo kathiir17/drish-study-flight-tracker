@@ -1950,6 +1950,7 @@ function onFlights(list, fresh) {
   const theirs = list.filter(x => !isMine(x) && findCity(x.to)).sort((a, b) => a.seq - b.seq);
   other.last = theirs.length ? findCity(theirs[theirs.length - 1].to) : null;
   if (fresh) { other.flights = theirs; announceOther(); }
+  if (activeView === 'stats' && statsWho !== 'you') setStats(list);   // a landing shows while they're looking
 }
 
 function onOtherLive(l, fresh) {
@@ -2760,7 +2761,7 @@ function showView(name) {
   if (name === 'passes') renderHistory();
   if (name === 'fly') { textCache.clear(); renderState(); tick(); }
   if (name === 'map' && prev !== 'map') { mapState.sel = null; renderMap(true); }
-  if (name === 'stats') renderStats();
+  if (name === 'stats') { if (prev !== 'stats') setStatsWho('you'); renderStats(); }
   if (prev === 'map' && name !== 'map') {   // back from the map: return to the flight (or plan) being shown
     mapState.hover = null; stopReplay();
     const r = currentRoute();
@@ -3871,6 +3872,8 @@ function showMapDetail() {
 // uncategorised.
 // The week / month / all time choice changes the numbers, modules, records and places;
 // streaks, the calendar and the badges always count everything.
+// "you / drish (or kathiir) / both": always opens on the device's own pilot. The other's page is the
+// same one with their flights, without their modules (private) or anything that opens the map.
 const KM_WORLD = 40075;
 
 function statRec(f) {
@@ -3968,19 +3971,30 @@ function badgeProgress(b, v) {
 
 // ── Rendering ──
 let statsRange = 'all', statsRecs = [], statsFactI = null;   // statsFactI: which travel fact the places card shows
+let statsWho = 'you', statsOf = { drish: [], kathiir: [] };     // statsOf: both pilots' flights, for "both"
 const statsBody = $('stats-body');
 async function renderStats() {
-  let h;
   try {
-    h = await loadMine();
+    const DB = await dbReady;
+    setStats(await DB.loadFlights());
   } catch(e) {
     console.error(e);
     statsBody.replaceChildren(el('p', 'hist-empty', 'couldn’t load your flights. check your connection and open this tab again.'));
-    return;
   }
-  statsRecs = h.map(statRec).filter(Boolean);
+}
+function setStats(flights) {
+  const sorted = [...flights].sort((a, b) => b.seq - a.seq);
+  for (const who of ['drish', 'kathiir']) statsOf[who] = sorted.filter(f => pilotOf(f) === who).map(statRec).filter(Boolean);
   drawStats();
 }
+function setStatsWho(who) {
+  statsWho = who; statsFactI = null;
+  document.querySelectorAll('[data-swho]').forEach(x => x.setAttribute('aria-pressed', String(x.dataset.swho === who)));
+  $('stats-title').textContent = who === 'you' ? 'your stats' : who === 'both' ? 'both of you' : `${pilotName(OTHER)}’s stats`;
+  $('stats-range').hidden = who === 'both';   // each part of "both" has its own fixed time
+}
+document.querySelector('[data-swho="other"]').textContent = pilotName(OTHER);
+document.querySelectorAll('[data-swho]').forEach(b => b.addEventListener('click', () => { setStatsWho(b.dataset.swho); drawStats(); }));
 document.querySelectorAll('[data-srange]').forEach(b => b.addEventListener('click', () => {
   statsRange = b.dataset.srange;
   document.querySelectorAll('[data-srange]').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
@@ -3989,7 +4003,10 @@ document.querySelectorAll('[data-srange]').forEach(b => b.addEventListener('clic
 
 const section = (title, ...kids) => { const s = el('section', 'stat-sec'); s.append(el('h3', 'stat-h', title), ...kids); return s; };
 function drawStats() {
-  const all = statsRecs;
+  if (statsWho === 'both') { drawBothStats(); return; }
+  const theirs = statsWho === 'other', name = pilotName(OTHER);
+  const all = statsRecs = statsOf[theirs ? OTHER : pilot()];
+  if (!all.length && theirs) { statsBody.replaceChildren(el('p', 'hist-empty', `${name} hasn’t landed a flight yet.`)); return; }
   if (!all.length) { statsBody.replaceChildren(el('p', 'hist-empty', 'no flights yet. land your first one and your stats start here.')); return; }
   const today = dayNum(new Date());
   const recs = statsRange === 'all' ? all : all.filter(r => r.day > today - Number(statsRange));
@@ -4007,8 +4024,8 @@ function drawStats() {
   out.push(grid);
   if (!recs.length) out.push(el('p', 'stat-note', `no flights ${word} yet.`));
 
-  // time per module (tap one to see it on the map)
-  if (recs.length) {
+  // time per module (tap one to see it on the map); the other pilot's stay private
+  if (recs.length && !theirs) {
     const by = new Map();
     for (const r of recs) { const k = r.module || UNCAT; by.set(k, (by.get(k) || 0) + r.mins); }
     const rows = [...by.entries()].sort((a, b) => (a[0] === UNCAT) - (b[0] === UNCAT) || b[1] - a[1]);   // uncategorised last
@@ -4062,7 +4079,7 @@ function drawStats() {
       const c = been[statsFactI % been.length];
       const card = el('button', 'stat-fact');
       card.type = 'button'; card.title = 'another one';
-      card.append(el('span', 'stat-fact-label', `from your travels: ${c.n}`), el('span', 'stat-fact-text', c.fact));
+      card.append(el('span', 'stat-fact-label', `from ${theirs ? name + '’s' : 'your'} travels: ${c.n}`), el('span', 'stat-fact-text', c.fact));
       card.addEventListener('click', () => { statsFactI = (statsFactI + 1) % been.length; drawStats(); });
       extra.push(card);
     }
@@ -4071,7 +4088,7 @@ function drawStats() {
 
   // streaks and the study calendar (all time)
   const st = streaks(all);
-  const line = el('p', 'stat-line', st.cur ? `${st.cur} day${st.cur === 1 ? '' : 's'} in a row right now 🔥 · best ${st.best}` : `best streak: ${st.best} day${st.best === 1 ? '' : 's'}. land one today to start a new one.`);
+  const line = el('p', 'stat-line', st.cur ? `${st.cur} day${st.cur === 1 ? '' : 's'} in a row right now 🔥 · best ${st.best}` : `best streak: ${st.best} day${st.best === 1 ? '' : 's'}.${theirs ? '' : ' land one today to start a new one.'}`);
   out.push(section('streak', line, studyCalendar(all)));
 
   // badges (all time): earned first, then the closest to earning
@@ -4090,13 +4107,68 @@ function drawStats() {
     bgrid.append(card);
   });
   out.push(section(`badges · ${done.length} of ${BADGES.length}`, bgrid));
-  out.push(el('p', 'stat-note', 'streaks and badges count every flight you’ve landed.'));
+  out.push(el('p', 'stat-note', `streaks and badges count every flight ${theirs ? name + ' has' : 'you’ve'} landed.`));
   statsBody.replaceChildren(...out);
   if (statsFocus) focusBadge(statsFocus);
 }
+
+// ── Both pilots together ──
+// This week's race to the same goal, last week's winner (a crown until monday), one shared trip
+// around the world on study time, and all-time numbers side by side. Study time only, so the speed
+// setting can't win anything. Weeks run monday to sunday, by the day a flight landed.
+const WEEK_GOAL_MIN = 12 * 60;                    // the same for both (kathiir wants to revisit it mid-march 2027)
+const TRIP_KMH = 850;                             // cruising speed: a lap is about 47 h of study
+const TRIP_FROM = dayNum(new Date(2027, 0, 4));   // monday 4 january 2027: nothing before it counts
+const minsBetween = (recs, from, to) => Math.round(recs.reduce((s, r) => s + (r.day >= from && r.day < to ? r.mins : 0), 0));
+function bothStats(today) {   // the numbers, apart from the drawing so they can be tested for any day
+  const monday = today - (dayDate(today).getDay() + 6) % 7, pilots = ['drish', 'kathiir'];
+  const week = pilots.map(p => minsBetween(statsOf[p], monday, monday + 7));
+  const last = pilots.map(p => minsBetween(statsOf[p], monday - 7, monday));
+  const top = Math.max(...last);
+  const together = pilots.reduce((s, p) => s + minsBetween(statsOf[p], TRIP_FROM, Infinity), 0);
+  const laps = together / 60 * TRIP_KMH / KM_WORLD;
+  return { pilots, week, last, crown: last.map(m => top > 0 && m === top), together, lap: Math.floor(laps) + 1, pct: Math.floor(laps % 1 * 100) };
+}
+function drawBothStats() {
+  const today = dayNum(new Date()), b = bothStats(today), out = [];
+
+  const race = b.pilots.map((p, i) => {
+    const row = el('div', 'duel-row' + (b.week[i] >= WEEK_GOAL_MIN ? ' reached' : ''));
+    row.dataset.pilot = p; row.style.setProperty('--pilot', HERE_COLOURS[p]);
+    const top = el('div', 'duel-top'), name = el('span', 'duel-name', pilotName(p));
+    if (b.crown[i]) { const c = el('span', null, ' 👑'); c.title = 'studied the most last week'; name.append(c); }
+    top.append(name, el('span', 'duel-time', `${minWords(b.week[i])} of ${WEEK_GOAL_MIN / 60} h`));
+    const track = el('div', 'duel-track'), fill = el('div', 'duel-fill');
+    fill.style.width = (Math.min(1, b.week[i] / WEEK_GOAL_MIN) * 100).toFixed(1) + '%';
+    track.append(fill); row.append(top, track);
+    if (b.week[i] >= WEEK_GOAL_MIN) row.append(el('p', 'duel-goal', 'goal reached 🎉'));
+    return row;
+  });
+  const lastWeek = b.last.some(m => m > 0) ? [el('p', 'stat-note', `last week: ${b.pilots.map((p, i) => `${pilotName(p)} ${minWords(b.last[i])}`).join(', ')}`)] : [];
+  out.push(section('this week, until sunday', ...race, ...lastWeek));
+
+  const trip = el('div', 'trip'), done = el('div', 'trip-done'), plane = planeIcon();
+  done.style.width = plane.style.left = b.pct + '%';
+  trip.append(done, plane);
+  out.push(section('around the world together', trip,
+    el('p', 'stat-line', today < TRIP_FROM ? 'sets off monday 4 january' : `lap ${b.lap} · ${b.pct}% · ${minWords(b.together)} together`)));
+
+  const totals = b.pilots.map(p => statTotals(statsOf[p])), table = el('table', 'versus');
+  const head = el('tr'), body = el('tbody'), thead = el('thead');
+  head.append(el('td'), ...b.pilots.map(p => { const h = el('th', null, pilotName(p)); h.scope = 'col'; h.style.setProperty('--pilot', HERE_COLOURS[p]); return h; }));
+  thead.append(head);
+  for (const [label, of] of [['studied', t => minWords(t.mins)], ['flights', t => fmtNum(t.flights)], ['countries', t => fmtNum(t.countries)],
+                             ['badges', t => BADGES.filter(x => badgeVal(x, t) >= x.goal).length]]) {
+    const tr = el('tr'), h = el('th', null, label); h.scope = 'row';
+    tr.append(h, ...totals.map(t => el('td', null, of(t)))); body.append(tr);
+  }
+  table.append(thead, body);
+  out.push(section('all time', table));
+  statsBody.replaceChildren(...out);
+}
 // from the landed card: open the stats tab at that badge and make it glow
 let statsFocus = null;
-function openBadge(id) { statsFocus = id; showView('stats'); }
+function openBadge(id) { statsFocus = id; setStatsWho('you'); showView('stats'); }
 function focusBadge(id) {
   statsFocus = null;
   const card = statsBody.querySelector(`.badge[data-badge="${id}"]`);

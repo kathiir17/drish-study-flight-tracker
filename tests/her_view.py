@@ -23,18 +23,19 @@ import quiet  # noqa: F401  (mutes the chimes)
 MODE, OUT = sys.argv[1], sys.argv[2]
 if MODE == "compare":
     a, z = json.load(open(sys.argv[2])), json.load(open(sys.argv[3]))
-    RIM = {"btn-mine", "btn-mine:hidden", "btn-other", "btn-other:hidden"}   # the two rim buttons: each is itself, its icon and the icon's path
+    RIM = {"stats-who", "stats-title", "stats-range", "btn-mine", "btn-mine:hidden", "btn-other", "btn-other:hidden"}   # the two rim buttons, and the stats switcher
     OTHERS = ("otherSeen", "otherKnown:kathiir")   # what this device has told about the other pilot
     ALLOWED = {
         "saved_seq": lambda x, y: True,
-        "ids_start": lambda x, y: x == [i for i in y if i not in RIM],
-        "ids_end": lambda x, y: x == [i for i in y if i not in RIM],
-        "elements_start": lambda x, y: y == x + 6,
+        "ids_start": lambda x, y: [i for i in x if i not in RIM] == [i for i in y if i not in RIM],
+        "ids_end": lambda x, y: [i for i in x if i not in RIM] == [i for i in y if i not in RIM],
+        "elements_start": lambda x, y: y in (x + 4, x + 10),   # the switcher and its 3 buttons; + 6 from before the rim buttons
         "localStorage_keys": lambda x, y: [k for k in x if k not in OTHERS] == [k for k in y if k not in OTHERS],
     }
     for d in (a, z):   # the version line changes with every release
         for k in d:
             if k.startswith("stats_"): d[k] = re.sub(r"version \S+", "version", d[k])
+            if k.startswith("stats_"): d[k] = re.sub(r"^(your stats)\s+you\s+kathiir\s+both\s+", r"\1\n", d[k]).replace("your stats\n\n", "your stats\n")   # the you / kathiir / both switcher
     bad = [k for k in sorted(a.keys() | z.keys()) if a.get(k) != z.get(k) and not (k in ALLOWED and ALLOWED[k](a[k], z[k]))]
     print("differs as expected:", [k for k in a if a[k] != z.get(k) and k not in bad])
     for k in bad: print("UNEXPECTED", k, "\n  old:", repr(a.get(k))[:400], "\n  new:", repr(z.get(k))[:400])

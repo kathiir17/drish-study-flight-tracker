@@ -44,10 +44,13 @@ each sees the other's plane on their globe.
   route (thinner and fainter than your own), grey while paused, or parked on the city they last
   landed in. only the route is shared, never the module.
   - **messages:** "took off for…" and "landed in…" show for 8 seconds with a soft chime (no chime
-    while you're mid-flight), and "flew to… while you were away" if you missed it. a stopped
-    flight says nothing.
+    while you're mid-flight), and "flew to… while you were away" if you missed it (several flights become
+    one message). a stopped flight says nothing.
   - **out of sight:** a plane round the back gets a small button on the globe's rim; tap it to
     turn there. your own plane has one too.
+- **shared stats:** the stats tab switches between you, the other pilot (never their modules) and
+  both: this week's race to 12 h each, a crown for last week's winner, a trip around the world on
+  your study time added together, and all-time numbers side by side.
 - **pause:** freezes the flight (the plane dims and pulses on the globe). paused time
   isn't counted, and resuming starts a fresh pomodoro focus period. survives a refresh.
 - **module:** choose what she's studying from her list (year 4 and 5 modules, year 6,

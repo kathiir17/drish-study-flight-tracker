@@ -49,7 +49,7 @@ The filename must stay `index.html` for Pages to serve it.
   (`PLANE_COLOURS`): drish forest green, kathiir crimson, both with the gold glow and trail; the map
   replay's plane matches, and so does "you're here" (`HERE_COLOURS`, a brighter green). Every
   view reads `loadMine()` (the device pilot's flights), never `DB.loadFlights()`, except `seq`,
-  which counts everyone's. A flight keeps the pilot it took off with. Her app must look and
+  which counts everyone's, and shared stats. A flight keeps the pilot it took off with. Her app must look and
   behave exactly as before: `tests/her_view.py` (run `old` on the previous commit and `new` on
   this one, then `compare`). kathiir's dash (`~/code/kdot-hub`, docs/cfa-brief.md)
   reads his flights and `progress`: never rename or remove fields it uses (REVAMP.md
@@ -159,6 +159,13 @@ The filename must stay `index.html` for Pages to serve it.
   `realMin` (or the old duration strings). Week/month/all affects numbers, modules, records,
   places; streaks, calendar and badges are all-time. `saveToHistory` compares
   `earnedIds()` before/after to show new badges on the landed card (`#ld-badge`).
+- Shared stats (`#stats-who`: you / the other pilot / both; always opens on "you"): `setStats` splits every
+  flight into `statsOf.drish` / `.kathiir` (stats is the one view that reads both pilots' flights). The other's
+  page = `drawStats` with `theirs`: never their modules, nothing that opens the map. "both" = `drawBothStats`,
+  numbers from `bothStats(today)`: race to `WEEK_GOAL_MIN` (12 h each, monday to sunday by landing date; revisit
+  mid-march 2027), crown for last week's most hours (ties share), a shared trip on study time (`TRIP_KMH` 850,
+  from `TRIP_FROM` 4 jan 2027), all-time table. Live while open (`onFlights`). Early bird / night owl use the
+  viewer's clock, so the other's badge count can differ by one or two across time zones.
 - Suggestions (app.js "Suggestions"): `here` = the `to` of her newest flight (`setHereFrom`,
   loaded at start-up, updated on landing). Planning, the globe marks it ("you're here", breathing
   ring; `youHereNow()`) and turns to it on opening. The plan card's "you're in …" button opens

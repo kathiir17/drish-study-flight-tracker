@@ -1039,6 +1039,74 @@ def test_map_and_stats(b):
     ok(not errs, "no console errors: " + str(errs))
     ctx.close()
 
+def test_stats_both(b):
+    print("stats: each other's, and both")
+    def fl(id, seq, to, date, mins, pilot=None, module="secret topic"):
+        f = dict(id=id, seq=seq, to=to, km=1000, dur="1h", realDur=None, date=date, flightMin=mins, realMin=mins, module=module, **{"from": "london"})
+        if pilot: f["pilot"] = pilot
+        return f
+    HERS = [fl("a", 1, "rome", "03/01/2027", 600), fl("b", 2, "paris", "04/01/2027", 300), fl("c", 3, "rome", "10/01/2027", 480), fl("d", 4, "cairo", "11/01/2027", 120)]
+    HIS = [fl("e", 5, "seoul", "28/12/2026", 60, "kathiir"), fl("f", 6, "tokyo", "06/01/2027", 400, "kathiir"), fl("g", 7, "lima", "17/01/2027", 720, "kathiir")]
+    def open_as(query, rows, day="2027-01-13"):
+        ctx, page, errs = new_page(b, viewport={"width": 1440, "height": 900})
+        ctx.add_init_script(f"window.__noFlights = false; window.__rows = {json.dumps(rows)};")
+        page.clock.install(time=day + "T12:00:00"); page.goto(BASE + query); page.wait_for_timeout(900)
+        page.evaluate("DB.loadFlights = async () => window.__rows; window.__flightsNow(window.__rows)")
+        page.click(".tab[data-view=stats]"); page.wait_for_timeout(300)
+        return ctx, page, errs
+    text = lambda p: p.inner_text("#stats-body")
+    who = lambda p, w: (p.click(f"[data-swho={w}]"), p.wait_for_timeout(150))
+    row = lambda p, w: p.evaluate(f"document.querySelector('.duel-row[data-pilot={w}]').innerText.split(/\\s+/).join(' ')")
+    for query, me, them, mine, other in [("", "drish", "kathiir", "4 flights", "3 flights"), ("?pilot=kathiir", "kathiir", "drish", "3 flights", "4 flights")]:
+        ctx, page, errs = open_as(query, HERS + HIS)
+        ok(page.inner_text("#stats-who").split() == ["you", them, "both"] and page.inner_text("#stats-title") == "your stats", f"{me}: you / {them} / both, open on your own")
+        ok(mine in text(page).replace("\n", " ") and "secret topic" in text(page), "your own flights, with your modules")
+        who(page, "other"); t = text(page)
+        ok(page.inner_text("#stats-title") == f"{them}’s stats" and other in t.replace("\n", " "), f"{them}'s flights on {them}'s page")
+        ok("secret topic" not in t and "time per module" not in t and page.locator(".mod-bar").count() == 0, "never the modules")
+        ok("your travels" not in t and "you’ve" not in t and f"from {them}’s travels" in t and f"{them} has landed" in t, "worded about them, not you")
+        who(page, "both")
+        ok(page.is_hidden("#stats-range") and "secret topic" not in text(page), "both: no time buttons, no modules")
+        page.click(".tab[data-view=fly]"); page.click(".tab[data-view=stats]"); page.wait_for_timeout(200)
+        ok(page.get_attribute("[data-swho=you]", "aria-pressed") == "true" and mine.split()[0] in text(page) and page.is_visible("#stats-range"), "opened again: back on your own")
+        ok(not errs, "no console errors: " + str(errs)); ctx.close()
+
+    ctx, page, errs = open_as("", HERS + HIS)
+    who(page, "both")
+    ok(row(page, "drish") == "drish 👑 2 h of 12 h", "monday 11th counts this week, sunday 10th was last week: " + row(page, "drish"))
+    ok(row(page, "kathiir") == "kathiir 12 h of 12 h goal reached 🎉" and page.locator(".duel-row.reached").count() == 1, "sunday 17th still counts; 12 h reaches the goal: " + row(page, "kathiir"))
+    ok("last week: drish 13 h, kathiir 6 h 40 min" in text(page), "last week's hours, and its winner has the crown")
+    w = page.evaluate("[...document.querySelectorAll('.duel-row')].map(r => r.querySelector('.duel-fill').offsetWidth / r.querySelector('.duel-track').offsetWidth)")
+    ok(abs(w[0] - 1 / 6) < .01 and abs(w[1] - 1) < .01, f"bars as long as the hours {w}")
+    ok("lap 1 · 71% · 33 h 40 min together" in text(page), "the trip adds both up, from 4 january only: " + text(page).split("together")[1].strip()[:60])
+    v = page.evaluate("[...document.querySelectorAll('.versus tr')].map(r => [...r.children].map(c => c.textContent))")
+    ok(v[0] == ["", "drish", "kathiir"] and v[1] == ["studied", "25 h", "19 h 40 min"] and v[2] == ["flights", "4", "3"] and v[3] == ["countries", "3", "3"] and v[4][0] == "badges", f"side by side {v}")
+    page.evaluate("setStatsWho('you'); drawStats()"); n = page.locator(".badge.earned").count(); who(page, "both")
+    ok(v[4][1] == str(n), "the badge count is the one on the badge page")
+    both = lambda rows, day="new Date(2027, 0, 13)": page.evaluate(f"(() => {{ setStats({json.dumps(rows)}); return bothStats(dayNum({day})); }})()")
+    r = both([fl("x", 1, "rome", "05/01/2027", 90), fl("y", 2, "rome", "06/01/2027", 90, "kathiir")])
+    ok(r["crown"] == [True, True], "a tie: a crown each")
+    ok(both(HERS[3:])["crown"] == [False, False] and "last week" not in text(page), "nobody flew last week: no crown, no line")
+    ok(row(page, "kathiir") == "kathiir 0 min of 12 h", "no flights yet: an empty bar")
+    r = both([fl("x", 1, "rome", "04/01/2027", 2828), fl("y", 2, "rome", "03/01/2027", 9999)])
+    ok((r["lap"], r["pct"]) == (1, 99), f"47 h 08 min: not quite round {r['lap']} {r['pct']}")
+    r = both([fl("x", 1, "rome", "04/01/2027", 2830)])
+    ok((r["lap"], r["pct"]) == (2, 0), f"two minutes later: lap 2 {r['lap']} {r['pct']}")
+    page.evaluate(f"window.__flightsNow({json.dumps(HERS + HIS + [fl('z', 8, 'rome', '13/01/2027', 60)])})")
+    ok(row(page, "drish").startswith("drish 👑 3 h"), "a landing shows while you're looking")
+    ok(page.evaluate("document.querySelector('.panel-body').scrollWidth <= document.querySelector('.panel-body').clientWidth"), "nothing spills out sideways")
+    who(page, "you"); page.evaluate("setStatsWho('both'); openBadge('first')"); page.wait_for_timeout(300)
+    ok(page.locator(".badge.flash").count() == 1, "a new badge on the landed card opens your own page")
+    ok(not errs, "no console errors: " + str(errs)); ctx.close()
+
+    ctx, page, errs = open_as("?pilot=kathiir", HERS, "2027-01-02")
+    ok("no flights yet" in text(page), "kathiir, before flying: as before")
+    who(page, "both"); ok("sets off monday 4 january" in text(page) and "lap" not in text(page), "before the 4th: the trip hasn't left")
+    ctx.close()
+    ctx, page, errs = open_as("", HERS, "2027-01-02")
+    who(page, "other"); ok(text(page) == "kathiir hasn’t landed a flight yet.", "the other hasn't flown: says so")
+    ctx.close()
+
 def test_panel_iphone(b):
     print("iphone: bottom panel")
     ctx, page, errs = new_page(b, viewport={"width": 393, "height": 852}, device_scale_factor=3, is_mobile=True, has_touch=True)

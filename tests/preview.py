@@ -2,6 +2,7 @@
 #
 #   python3 tests/preview.py            opens drish and kathiir side by side in the browser; ctrl+c ends it
 #   python3 tests/preview.py --no-open  just prints the two links
+#   python3 tests/preview.py --trip-now  the stats tab's shared trip has already set off
 #
 # It runs the real app, the real db.js and the real firestore.rules, but against Google's local
 # Firestore emulator, filled with made-up flights. Nothing here can reach the live database or
@@ -58,7 +59,9 @@ class Preview:
 
     def seed(self):
         now = datetime.datetime.now().astimezone()
-        rows = [("paris", "london", 343, 42, 6, "akt", None), ("london", "new york", 5570, 425, 5, "cardiology", None),
+        rows = [("rome", "paris", 1106, 250, 10, "akt", None), ("london", "tokyo", 9560, 310, 9, "ethics", "kathiir"),
+                ("paris", "rome", 1106, 190, 8, "osce", None), ("rome", "paris", 1106, 90, 7, "akt", None),
+                ("paris", "london", 343, 42, 6, "akt", None), ("london", "new york", 5570, 425, 5, "cardiology", None),
                 ("tokyo", "singapore", 5310, 407, 4, "ethics", "kathiir"), ("new york", "london", 5570, 425, 3, "osce", None),
                 ("singapore", "mumbai", 3900, 307, 2, "economics", "kathiir"), ("london", "rome", 1434, 133, 1, "akt", None)]
         for i, (a, z, km, mins, ago, module, pilot) in enumerate(rows, 1):
@@ -72,6 +75,7 @@ class Preview:
 
     def start(self):
         js = self.db_js().encode()
+        trip = (ROOT / "app.js").read_text().replace("dayNum(new Date(2027, 0, 4))", "0").encode()   # --trip-now: the shared trip counts every made-up flight
         for port in (self.web, self.fire, self.hub, self.log):
             with socket.socket() as s:
                 if s.connect_ex(("127.0.0.1", port)) == 0: sys.exit(f"port {port} is busy: is another preview running?")
@@ -99,8 +103,10 @@ class Preview:
                     v = dict(urllib.parse.parse_qsl(q))
                     self.on_lag(v)
                     h.send_response(204); h.end_headers(); return
-                if path != "/db.js": return super().do_GET()
-                h.send_response(200); h.send_header("Content-Type", "text/javascript"); h.send_header("Content-Length", str(len(js))); h.end_headers(); h.wfile.write(js)
+                if path == "/app.js" and "--trip-now" in sys.argv: body = trip
+                elif path == "/db.js": body = js
+                else: return super().do_GET()
+                h.send_response(200); h.send_header("Content-Type", "text/javascript"); h.send_header("Content-Length", str(len(body))); h.end_headers(); h.wfile.write(body)
             def end_headers(h): h.send_header("Cache-Control", "no-store"); super().end_headers()
             def log_message(h, *a): pass
         self.server = http.server.ThreadingHTTPServer(("127.0.0.1", self.web), functools.partial(Handler, directory=str(ROOT)))

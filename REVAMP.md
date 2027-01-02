@@ -246,7 +246,7 @@ already brings both pilots' flights (app.js `announceOther`, `onFlights`).
    parked lock-screen idea), breaks as "meal service", frequent-flyer tiers, weekly joint
    quests and a nudge button (duolingo).
 
-### shared stats: decisions (1 jan 2027; replaces the older duel / cap / shared streak notes above)
+### shared stats: done (2 jan 2027, version 2027-01-02a). decisions (1 jan 2027; replaces the older duel / cap / shared streak notes above)
 
 for curiosity and for showing people how the app works, with a hint of encouragement. stats tab only;
 passes and map get the switcher later. no rules change.

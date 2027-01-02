@@ -15,7 +15,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"/>
 <link rel="apple-touch-icon" href="icons/icon-180.png"/>
 <link rel="icon" type="image/svg+xml" href="icons/icon.svg"/>
-<link rel="stylesheet" href="styles.css?v=2027-01-01a"/>
+<link rel="stylesheet" href="styles.css?v=2027-01-02a"/>
 </head>
 <body>
 
@@ -263,9 +263,14 @@
   <!-- ── stats ───────────────────────────────────────── -->
   <section id="view-stats" class="view" aria-label="stats" hidden>
     <header class="sheet-head">
-      <h2>your stats</h2>
+      <h2 id="stats-title">your stats</h2>
     </header>
-    <div class="segmented stats-range" role="group" aria-label="time range">
+    <div id="stats-who" class="segmented stats-who" role="group" aria-label="whose stats">
+      <button type="button" data-swho="you" aria-pressed="true">you</button>
+      <button type="button" data-swho="other" aria-pressed="false"></button>
+      <button type="button" data-swho="both" aria-pressed="false">both</button>
+    </div>
+    <div id="stats-range" class="segmented stats-range" role="group" aria-label="time range">
       <button type="button" data-srange="7" aria-pressed="false">week</button>
       <button type="button" data-srange="30" aria-pressed="false">month</button>
       <button type="button" data-srange="all" aria-pressed="true">all time</button>
@@ -318,7 +323,7 @@
 <!-- city suggestions: at page level so the panel's scrolling can't clip it; app.js positions it -->
 <ul id="ac" class="ac" role="listbox" hidden></ul>
 
-<script src="app.js?v=2027-01-01a" defer></script>
-<script type="module" src="db.js?v=2027-01-01a"></script>
+<script src="app.js?v=2027-01-02a" defer></script>
+<script type="module" src="db.js?v=2027-01-02a"></script>
 </body>
 </html>
