@@ -1,5 +1,5 @@
 # Study Flight Tracker
-Study timer shown as a flight across a 3D globe, built for Drish.
+Study timer shown as a flight across a 3D globe, built for Drish and I.
 Live at kathiir17.github.io/drish-study-flight-tracker (GitHub Pages: pushing to main deploys).
 The filename must stay `index.html` for Pages to serve it.
 
