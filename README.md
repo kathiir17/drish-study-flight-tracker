@@ -7,8 +7,8 @@ each sees the other's plane on their globe.
 **live:** https://kathiir17.github.io/drish-study-flight-tracker
 
 > `REVAMP.md` has the plan. phases 0 to 4 are done (interface, globe, realistic flights, modules,
-> boarding passes, map with replay, stats with badges). phase 5, two pilots, is under way: both can
-> fly and see each other live. next is the 2026 passport, then seeing each other's stats.
+> boarding passes, map with replay, stats with badges). phase 5, two pilots: both can fly, see each
+> other live and see each other's stats, and each has a passport.
 
 ## how it works
 
@@ -144,7 +144,7 @@ each sees the other's plane on their globe.
 | `firestore.rules` | database security rules (see below). |
 | `manifest.webmanifest`, `icons/` | home-screen / dock app name and icon (`icon.svg` is the source). |
 | `tests/` | browser tests, and a local preview of both pilots (see `tests/README.md`). |
-| `REVAMP.md`, `CLAUDE.md` | the revamp plan, and project notes for claude code. |
+| `REVAMP.md`, `CLAUDE.md`, `docs/` | the revamp plan, and project notes for claude code. |
 
 dependencies, all loaded from cdns: firebase sdk 10.12.2 (gstatic), topojson-client
 3.1.0 and world-atlas 2.0.2 (jsdelivr, for the country shapes). the jsdelivr files are
@@ -188,13 +188,13 @@ live/{drish|kathiir} = { flightId, from, to, startedAt, virtMs, lastT, speed, st
 modules existed) were given modules (akt and osce, alternating from the oldest) and
 `flightMin` / `realMin` from their saved durations. only those fields were added, using
 the admin key; nothing else changed. a backup of the flights from just before is in
-`~/code/drish-backups/` (outside the repo).
+`~/code/backups/` (outside the repo).
 
 **security rules** (`firestore.rules`): anyone can read, add a correctly-shaped flight,
 or delete one. saved flights can't be edited; only the `progress` and `live` documents are
 updated as a flight goes. the rules list the exact fields and limits, so
 **adding or changing a field means updating `firestore.rules` and re-publishing it**
-(firebase console → firestore → rules → paste → publish), or saves are refused.
+(`firebase deploy --only firestore:rules`), or saves are refused.
 
 ## running locally
 

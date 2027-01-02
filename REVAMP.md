@@ -238,13 +238,7 @@ already brings both pilots' flights (app.js `announceOther`, `onFlights`).
    from the clock). rules: the one editable doc. listener, parked plane, rim marker,
    takeoff alert, hide after expected landing if a stop never arrived. final check needs
    both flying at once.
-5. **fun layer** (3–5 h, split up): near misses (~100 km) and crashes (a few km) + formation
-   flying (~1 h); flying together: one starts, the other joins, shared pass in seats
-   14a/14b, if one stops the other flies on (~1.5–2 h); kudos 👏 / short notes on passes,
-   textContent only, rules change (~45 min); claiming cities, strava "local legend" style:
-   most landings owns it, map tab only (~45 min). optional: cabin sound (also unblocks the
-   parked lock-screen idea), breaks as "meal service", frequent-flyer tiers, weekly joint
-   quests and a nudge button (duolingo).
+5. **fun layer**: not started, in the private ideas list.
 
 ### shared stats: done (2 jan 2027, version 2027-01-02a). decisions (1 jan 2027; replaces the older duel / cap / shared streak notes above)
 
@@ -271,7 +265,7 @@ passes and map get the switcher later. no rules change.
 
 ### kathiir's dash reads kathiir's flights (agreed 6 dec 2026)
 
-kathiir's personal dash (`~/code/kdot-hub`, see its `docs/cfa-brief.md`) will track kathiir's
+kathiir's personal dash (`~/code/kdot-hub`, see `~/code/kdot-hub/docs/cfa-brief.md`) will track kathiir's
 cfa level 1 study hours by reading kathiir's flights from this database, live and read-only, and
 keeping its own copy. nothing in this app needs to know about the dash, but session 1 must
 leave these true:
@@ -306,33 +300,20 @@ mixed questions · mock exam
 "mixed questions" is practice across earlier topics, "mock exam" is a timed mock. like drish,
 kathiir can add more modules in the app.
 
-## parked (don't start without kathiir's go-ahead)
+## globe design (done 29 nov 2026)
 
-- **plane-down view.** the "centre the globe on a lat/lng" maths is now solved and tested
-  (`solveRotation`), so this is unblocked when kathiir wants it.
-- **layovers and transits.** turns a flight into multiple legs, a real data-model change.
-  pause covers most of the long-haul need for now.
-- **to-do list.** fully separate: its own collection, rules and screen.
-- **lock screen progress.** real live activities need a native ios app (not possible for a
-  web app). workable alternative: play a soft cabin hum in flight and set
-  `navigator.mediaSession` metadata + `setPositionState`, so the lock screen / control
-  centre "now playing" shows "london → paris · akt" with a progress bar ios moves by
-  itself. it clashes with her own music (one now-playing slot), and drish sometimes
-  studies with music, so it would be an opt-in toggle. needs testing on a real iphone/ipad.
-- **later ideas (nov 2026 list):** changing module mid-flight (optional `segments` field,
-  rules change), nicer water + state lines (zoomed-in only; no roads), plane-down follow cam.
-  done from that list (29 nov 2026): flight suggestions + "you're here", fun facts for every
-  city, recent-flights glow, "what's near {city}". **in progress: globe design** (29 nov 2026).
-  done: grid lines gone, deeper ocean, shallow water along coasts (distance to the nearest
-  shore, so enclosed seas aren't brighter), exact horizon clipping (fixed land/sea flipping).
-  big lakes (16, geo/lakes.json from tools/make_geo.py; coloured like the seas; toronto and
-  chicago moved ~7 km inland so their dots stay on land), state lines zoomed in (7 big
-  countries, each from its own zoom: russia last; us + india get faint 2-letter codes; country
-  borders gain a soft lavender band zoomed in so they read apart from states), sky (painted
-  backdrop: milky way, 3 nebulae, faint stars; 170 live stars by brightness/colour; a softly
-  breathing sun beside the globe that also lights it; a comet every 40–90 s and a shooting star
-  every 20–45 s, none with reduced motion). **globe design done** (29 nov 2026).
-- **anyone with the link can delete flights.** known; ignored for now.
+done from that list (29 nov 2026): flight suggestions + "you're here", fun facts for every
+city, recent-flights glow, "what's near {city}". **in progress: globe design** (29 nov 2026).
+done: grid lines gone, deeper ocean, shallow water along coasts (distance to the nearest
+shore, so enclosed seas aren't brighter), exact horizon clipping (fixed land/sea flipping).
+big lakes (16, geo/lakes.json from tools/make_geo.py; coloured like the seas; toronto and
+chicago moved ~7 km inland so their dots stay on land), state lines zoomed in (7 big
+countries, each from its own zoom: russia last; us + india get faint 2-letter codes; country
+borders gain a soft lavender band zoomed in so they read apart from states), sky (painted
+backdrop: milky way, 3 nebulae, faint stars; 170 live stars by brightness/colour; a softly
+breathing sun beside the globe that also lights it; a comet every 40–90 s and a shooting star
+every 20–45 s, none with reduced motion). **globe design done** (29 nov 2026).
 
-## open questions
+## ideas and parked work
 
+kept privately in `~/code/ideas/flight-tracker.md`. don't start any without kathiir's go-ahead.
